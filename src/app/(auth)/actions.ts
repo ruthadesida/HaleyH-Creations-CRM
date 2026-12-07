@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { type ActionState, fieldErrors, formValues } from "@/lib/action-state";
 import { CAPTCHA_FAILED_MESSAGE, captchaToken, isCaptchaError } from "@/lib/captcha";
+import { isConnectionError, UNAVAILABLE_MESSAGE, withDeadline } from "@/lib/supabase/availability";
 import { createClient } from "@/lib/supabase/server";
 import {
   newPasswordSchema,
@@ -23,17 +24,34 @@ function siteOrigin() {
   throw new Error("SITE_URL is not configured.");
 }
 
+/** The form's answer when Supabase can't be reached: say so, rather than "wrong password" or a long wait. */
+function unavailable(formData: FormData): ActionState {
+  return { message: UNAVAILABLE_MESSAGE, values: formValues(formData) };
+}
+
+/** Auth calls may retry on their own; give up after 15 seconds once a request has failed, 20 at most. */
+const AUTH_ACTION_DEADLINE_MS = 15_000;
+const AUTH_ACTION_HARD_DEADLINE_MS = 20_000;
+
 export async function signIn(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const parsed = signInSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) {
     return { fieldErrors: fieldErrors(parsed.error), values: formValues(formData) };
   }
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword({
-    ...parsed.data,
-    options: { captchaToken: captchaToken(formData) },
-  });
+  let error;
+  try {
+    ({ error } = await withDeadline(
+      supabase.auth.signInWithPassword({ ...parsed.data, options: { captchaToken: captchaToken(formData) } }),
+      AUTH_ACTION_DEADLINE_MS,
+      AUTH_ACTION_HARD_DEADLINE_MS,
+    ));
+  } catch (e) {
+    if (isConnectionError(e)) return unavailable(formData);
+    throw e;
+  }
   if (error) {
+    if (isConnectionError(error)) return unavailable(formData);
     if (isCaptchaError(error.code)) return { message: CAPTCHA_FAILED_MESSAGE, values: formValues(formData) };
     // Same message whether the email exists or not, so accounts can't be discovered.
     const unconfirmed = error.code === "email_not_confirmed";
@@ -67,16 +85,28 @@ export async function signUp(_prev: ActionState, formData: FormData): Promise<Ac
   }
   const supabase = await createClient();
   const origin = siteOrigin();
-  const { data, error } = await supabase.auth.signUp({
-    email: parsed.data.email,
-    password: parsed.data.password,
-    options: {
-      data: { full_name: parsed.data.fullName },
-      captchaToken: captchaToken(formData),
-      emailRedirectTo: `${origin}/auth/confirm?next=${encodeURIComponent(safeNext(formData.get("next")))}`,
-    },
-  });
+  let result;
+  try {
+    result = await withDeadline(
+      supabase.auth.signUp({
+        email: parsed.data.email,
+        password: parsed.data.password,
+        options: {
+          data: { full_name: parsed.data.fullName },
+          captchaToken: captchaToken(formData),
+          emailRedirectTo: `${origin}/auth/confirm?next=${encodeURIComponent(safeNext(formData.get("next")))}`,
+        },
+      }),
+      AUTH_ACTION_DEADLINE_MS,
+      AUTH_ACTION_HARD_DEADLINE_MS,
+    );
+  } catch (e) {
+    if (isConnectionError(e)) return unavailable(formData);
+    throw e;
+  }
+  const { data, error } = result;
   if (error) {
+    if (isConnectionError(error)) return unavailable(formData);
     // The reason only (no email or password), so a failed sign-up can be diagnosed from the server log.
     console.error("sign-up failed", { code: error.code, status: error.status, message: error.message });
     return { message: signUpErrorMessage(error.code), values: formValues(formData) };
@@ -95,10 +125,22 @@ export async function requestPasswordReset(_prev: ActionState, formData: FormDat
   }
   const supabase = await createClient();
   const origin = siteOrigin();
-  const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
-    redirectTo: `${origin}/auth/confirm?next=/reset-password/update`,
-    captchaToken: captchaToken(formData),
-  });
+  let error;
+  try {
+    ({ error } = await withDeadline(
+      supabase.auth.resetPasswordForEmail(parsed.data.email, {
+        redirectTo: `${origin}/auth/confirm?next=/reset-password/update`,
+        captchaToken: captchaToken(formData),
+      }),
+      AUTH_ACTION_DEADLINE_MS,
+      AUTH_ACTION_HARD_DEADLINE_MS,
+    ));
+  } catch (e) {
+    if (isConnectionError(e)) return unavailable(formData);
+    throw e;
+  }
+  // Not reaching Supabase says nothing about the account, so it can be reported.
+  if (isConnectionError(error)) return unavailable(formData);
   // A failed security check says nothing about the account, so it can be reported.
   if (isCaptchaError(error?.code)) return { message: CAPTCHA_FAILED_MESSAGE, values: formValues(formData) };
   // Always the same answer, so this can't be used to check which emails have accounts.

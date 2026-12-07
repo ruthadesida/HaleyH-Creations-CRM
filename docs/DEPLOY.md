@@ -52,6 +52,7 @@ Makers (tailors, the shoemaker) are a directory, not logins: add them under **St
 
 ## Notes
 
+- **Free Supabase projects are paused after about a week without use.** The app then shows "Temporarily unavailable" within seconds. Fix: Supabase dashboard → open **HaleyH-Creations-CRM-live** (the name ending in -live, not the development project) → **Restore project**, then wait about 5 minutes. Supabase Pro (about $25/month) is never paused.
 - **Plan:** Vercel's free Hobby plan is meant for non-commercial use. For running the business on it, use **Pro (about $20/month)**.
 - **Sign-up emails:** Supabase's built-in email only reaches your Supabase team members. Connect your own sender (Resend, below) before switching "Confirm email" back on.
 - **Every push to `main` redeploys.** CI runs on the same push; check it is green before telling staff about changes.

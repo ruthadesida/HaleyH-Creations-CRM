@@ -3,6 +3,7 @@ import { io } from "next/cache";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import type { Database } from "./supabase/database.types";
+import { isConnectionError, UNAVAILABLE_PATH, withDeadline } from "./supabase/availability";
 import { createClient } from "./supabase/server";
 
 /**
@@ -23,7 +24,16 @@ export const getUser = cache(async (): Promise<SessionUser | null> => {
   // never while Next prepares a shared page shell.
   await io();
   const supabase = await createClient();
-  const { data } = await supabase.auth.getClaims();
+  let data: Awaited<ReturnType<typeof supabase.auth.getClaims>>["data"] = null;
+  try {
+    const result = await withDeadline(supabase.auth.getClaims());
+    if (result.error && isConnectionError(result.error)) throw result.error;
+    data = result.data;
+  } catch (error) {
+    if (!isConnectionError(error)) throw error;
+    // Can't reach Supabase: a clear page in seconds, not a long hang or a confusing sign-in prompt.
+    redirect(UNAVAILABLE_PATH);
+  }
   const claims = data?.claims;
   if (!claims?.sub) return null;
   return { id: claims.sub, email: typeof claims.email === "string" ? claims.email : "" };
@@ -41,7 +51,7 @@ export type Workspace = { business: Business; role: Role; user: SessionUser };
 export const getWorkspace = cache(async (slug: string): Promise<Workspace> => {
   const user = await requireUser();
   const supabase = await createClient();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("businesses")
     .select(
       "id, name, slug, currency, timezone, is_demo, order_prefix, stage_labels, memberships!inner(role, status, user_id)",
@@ -52,6 +62,7 @@ export const getWorkspace = cache(async (slug: string): Promise<Workspace> => {
     .is("archived_at", null)
     .maybeSingle();
 
+  if (error && isConnectionError(error)) redirect(UNAVAILABLE_PATH);
   if (!data) notFound();
   const { memberships, ...business } = data;
   return { business, role: memberships[0].role, user };

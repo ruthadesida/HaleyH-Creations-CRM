@@ -1,9 +1,10 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { isConnectionError, timedFetch, UNAVAILABLE_MESSAGE, UNAVAILABLE_PATH, withDeadline } from "@/lib/supabase/availability";
 import { supabaseEnv } from "@/lib/supabase/env";
 
 // /invite: the invite page itself checks the secret token, and is where new staff create their account.
-const PUBLIC_PATHS = ["/login", "/signup", "/reset-password", "/auth", "/invite"];
+const PUBLIC_PATHS = ["/login", "/signup", "/reset-password", "/auth", "/invite", UNAVAILABLE_PATH];
 
 /**
  * Refreshes the Supabase session cookie on every page request and sends
@@ -18,10 +19,14 @@ export async function proxy(request: NextRequest) {
     confirm.pathname = "/auth/confirm";
     return NextResponse.redirect(confirm);
   }
+  // The "can't reach the system" page needs no session and must load even when the database is down.
+  if (request.nextUrl.pathname === UNAVAILABLE_PATH) return NextResponse.next({ request });
+
   let response = NextResponse.next({ request });
   const { url, key } = supabaseEnv();
 
   const supabase = createServerClient(url, key, {
+    global: { fetch: timedFetch },
     cookies: {
       getAll() {
         return request.cookies.getAll();
@@ -36,7 +41,25 @@ export async function proxy(request: NextRequest) {
   });
 
   // Validates the token with Supabase Auth (not just decoding the cookie).
-  const { data } = await supabase.auth.getClaims();
+  // If Supabase can't be reached, say so within seconds instead of letting the page hang while the auth client
+  // retries for up to half a minute.
+  let data: Awaited<ReturnType<typeof supabase.auth.getClaims>>["data"] = null;
+  try {
+    const result = await withDeadline(supabase.auth.getClaims());
+    if (result.error && isConnectionError(result.error)) throw result.error;
+    data = result.data;
+  } catch (error) {
+    if (!isConnectionError(error)) throw error;
+    const unavailable = request.nextUrl.clone();
+    unavailable.pathname = UNAVAILABLE_PATH;
+    unavailable.search = "";
+    const headers = { "Retry-After": "120", "Cache-Control": "no-store" };
+    // Form submissions and data requests get a plain error the page can show; page visits get the full page.
+    if (request.method !== "GET" || request.headers.has("next-action")) {
+      return new NextResponse(UNAVAILABLE_MESSAGE, { status: 503, headers });
+    }
+    return NextResponse.rewrite(unavailable, { status: 503, headers });
+  }
   const signedIn = Boolean(data?.claims?.sub);
   const path = request.nextUrl.pathname;
   const isPublic = path === "/" || PUBLIC_PATHS.some((p) => path === p || path.startsWith(`${p}/`));

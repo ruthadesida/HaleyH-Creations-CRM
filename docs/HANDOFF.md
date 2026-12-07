@@ -2,9 +2,11 @@
 
 > **Prompt for the next session:** "Continue building the HaleyH Creations system. Read `CLAUDE.md`, then `docs/HANDOFF.md`, `docs/STATUS.md`, `docs/SPEC.md` (Spec 2 wins), `docs/GAP-ANALYSIS.md` and `docs/COSTING.md`. Pick up from *Next steps* below. Follow the definition of done in `CLAUDE.md`, including the reviewer agent and updating these docs before you finish."
 
-_Last updated: 2026-11-24 (security check on sign-in; email setup steps)_
+_Last updated: 2026-12-07 (database outage handling)_
 
 ## Where things stand
+
+- **2026-12-07 Live database paused; the app now fails fast.** Supabase paused the free live project (`HaleyH-Creations-CRM-live`, status INACTIVE) after a week without use; the development project had been restored instead by mistake. While paused, every page hung 25–30 s (the auth client retries a session refresh for up to 30 s) and sign-in said "email and password don't match". Now (`src/lib/supabase/availability.ts`): sign-in requests time out after 10 s and data requests after 60 s; the proxy and `getUser` give up on the session check after 6 s; connection failures show `/unavailable` ("Temporarily unavailable") and the sign-in forms say the system is unavailable. **Owner:** restore the **-live** project in the Supabase dashboard; consider Supabase Pro for it (never paused, daily backups).
 
 - **2026-11-24 Security check and email steps:** Cloudflare Turnstile on sign-in, sign-up and forgot password (the invite join form has none: it now starts the session with a server-made one-time link instead of a password sign-in, so it never needs a check) (`src/components/ui/captcha.tsx`, `src/lib/captcha.ts`; tokens passed to Supabase as `captchaToken`). Hidden until `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is set. **Owner's next steps, in this order** (`docs/DEPLOY.md` → Security check): create the Turnstile widget, give Claude the site key for Vercel (or add it), check the live sign-in page shows the tick, then enable CAPTCHA protection in Supabase with the secret key. DEPLOY.md also now has Gmail SMTP for password resets until there is a domain, and the steps to turn "Confirm email" on (only after an email sender works). Confirm email is **off** on live (checked 2026-11-24).
 
