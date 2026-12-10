@@ -169,16 +169,23 @@ export function MemberRow({ member, update }: {
           {member.name} {member.isYou && <span className="text-sm font-normal text-muted">(you)</span>}
           {!active && <span className="ml-2 text-sm font-normal text-danger">Deactivated</span>}
         </p>
-        <Button size="sm" variant={active ? "ghost" : "secondary"} disabled={pending}
-          onClick={() => run({ active: !active }, undefined, active ? `Deactivate ${member.name}? They lose access immediately. Their history is kept.` : undefined)}>
-          {active ? "Deactivate" : "Reactivate"}
-        </Button>
+        {/* Nobody turns off their own access (another owner must). */}
+        {!member.isYou && (
+          <Button size="sm" variant={active ? "ghost" : "secondary"} disabled={pending}
+            onClick={() => run({ active: !active }, undefined, active ? `Deactivate ${member.name}? They lose access immediately. Their history is kept.` : undefined)}>
+            {active ? "Deactivate" : "Reactivate"}
+          </Button>
+        )}
         {confirmDialog}
       </div>
       {active && (
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="flex flex-col gap-1 text-sm">
             <span className="text-muted">Role</span>
+            {/* Your own role is changed by another owner, so a slip here can't lock you out of Settings. */}
+            {member.isYou ? (
+              <span className="flex min-h-12 items-center text-base text-ink">{ROLE_LABEL[role as keyof typeof ROLE_LABEL] ?? role}</span>
+            ) : (
             <Select aria-label={`Role for ${member.name}`} value={role} disabled={pending}
               onChange={(e) => {
                 const prev = role;
@@ -187,6 +194,7 @@ export function MemberRow({ member, update }: {
               }}>
               {ASSIGNABLE_ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
             </Select>
+            )}
           </label>
           {role === "owner" && (
             <label className="flex flex-col gap-1 text-sm">

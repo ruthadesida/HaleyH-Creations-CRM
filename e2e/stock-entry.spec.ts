@@ -106,10 +106,20 @@ test("staff count stock and add order photos; the owner approves; production see
   });
 
   await test.step("the front office adds a photo and measurements to the order", async () => {
+    // Browser errors, printed if the upload fails, so CI says why.
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+    page.on("console", (m) => { if (m.type() === "error") errors.push(`console: ${m.text()}`); });
+    page.on("response", (r) => { if (r.status() >= 400) errors.push(`HTTP ${r.status()} ${r.request().method()} ${r.url()}`); });
     await page.goto(`/w/${business.slug}/orders/${orderId}`);
     await page.locator('input[type="file"][accept="image/*"]').setInputFiles({ name: "dress.png", mimeType: "image/png", buffer: PNG });
     // The toast says whether the upload worked (and why not, if it didn't).
-    await expect(page.locator("[data-sonner-toast]").first()).toContainText("Photo added", { timeout: 20_000 });
+    try {
+      await expect(page.locator("[data-sonner-toast]").first()).toContainText("Photo added", { timeout: 20_000 });
+    } catch (e) {
+      const toasts = await page.locator("[data-sonner-toast]").allTextContents();
+      throw new Error(`Photo upload didn't confirm. Toasts: ${JSON.stringify(toasts)}. Browser: ${errors.join(" | ") || "none"}`, { cause: e });
+    }
     await expect(page.getByRole("button", { name: "View photo" })).toBeVisible({ timeout: 15_000 });
     await page.getByRole("button", { name: "Add measurements" }).click();
     await page.getByRole("dialog").getByLabel("Bust", { exact: true }).fill("36");

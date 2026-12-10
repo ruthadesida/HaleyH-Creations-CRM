@@ -39,12 +39,19 @@ export function OrderMedia({ slug, orderId, photos, measurements, prefill, edita
     setUploading(list.length);
     let added = 0;
     for (const f of list) {
-      const fd = new FormData();
-      fd.set("file", await shrinkImage(f));
-      const r = await uploadOrderPhoto(slug, orderId, fd);
-      if (r.ok) added++;
-      else toast.error(r.message);
-      setUploading((n) => n - 1);
+      try {
+        const fd = new FormData();
+        fd.set("file", await shrinkImage(f));
+        const r = await uploadOrderPhoto(slug, orderId, fd);
+        if (r.ok) added++;
+        else toast.error(r.message);
+      } catch (e) {
+        // A dropped connection or a server error: always say so, never fail silently.
+        console.error("Order photo upload failed", e);
+        toast.error("The photo didn't upload. Check the connection and try again.");
+      } finally {
+        setUploading((n) => n - 1);
+      }
     }
     if (added) toast.success(added === 1 ? "Photo added." : `${added} photos added.`);
   }

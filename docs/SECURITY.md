@@ -36,6 +36,10 @@ Private `branding` bucket, folder per business: owners upload and remove, member
 - Production sees photos and measurements only for orders it has a job for, through RLS (`app.production_sees_order`), and never the order's customer, contact details or prices.
 - Opening stock lists: anyone on the staff may count anything (owner decision for cover when someone is off). Control is the owner's approval of every list plus the audit trail (who entered, who approved). The database refuses the same item and place, or the same new material, on two open lists, so the same stock can't be counted twice by two people. Costs typed by staff are stored but only shown to people allowed to see costs. Tested in `31_opening_entry` and `32_order_photos_measurements`.
 
+## Staff access (2026-12-10)
+
+- `update_member` refuses changes to your own role and deactivating yourself; `accept_invitation` never lowers an active owner (migration 0045, `02_roles`). A business always keeps at least one active owner.
+
 ## Known gaps / to do
 
 - CSP still allows `'unsafe-inline'` scripts. Move authenticated routes to nonce-based CSP via `proxy.ts` once auth is built, and add the Supabase origin to `connect-src`.

@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 \ir ../shared/fixtures.psql
 
-select plan(16);
+select plan(18);
 
 ---------------------------------------------------------------------------
 -- Production manager: production work, no customer payments or order values
@@ -56,6 +56,12 @@ select throws_ok($$ delete from public.payments $$, '42501', null, 'Payments can
 select throws_ok(
   $$ select public.update_member((select id from public.memberships where user_id = 'a0000000-0000-0000-0000-000000000001'), null, false) $$,
   'P0001', null, 'The last owner cannot deactivate themselves');
+select throws_like(
+  $$ select public.update_member((select id from public.memberships where user_id = 'a0000000-0000-0000-0000-000000000001'), 'front_office') $$,
+  'You can''t change your own role%', 'An owner can''t change their own role by mistake (another owner must)');
+select lives_ok(
+  $$ select public.update_member((select id from public.memberships where user_id = 'a0000000-0000-0000-0000-000000000001'), 'owner', null, 'Managing Director') $$,
+  'but can still edit their own job title');
 reset role;
 
 select * from finish();
