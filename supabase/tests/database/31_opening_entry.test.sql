@@ -52,7 +52,7 @@ select lives_ok($$ select public.add_opening_entry('aaaaaaaa-0000-0000-0000-0000
   'The production manager can count finished goods when the front office is off');
 select is((select count(*)::int from public.opening_batches where business_id = 'aaaaaaaa-0000-0000-0000-000000000000' and status = 'entering'),
   1, 'All the lines went into one list');
-select is((select array_agg(x order by x) from public.opening_lines_with_cost((select id from public.opening_batches where status = 'entering'))),
+select is((select array_agg(x order by x) from public.opening_lines_with_cost((select id from public.opening_batches where status = 'entering')) as t(x)),
   array[2], 'The list says which lines have a cost');
 reset role;
 insert into pm_line select l.id, l.batch_id from public.opening_batch_lines l join public.opening_batches b on b.id = l.batch_id
