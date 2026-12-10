@@ -197,7 +197,7 @@ export function PlanSheet({ slug, jobId, items, units, trigger }: {
             {rows.map((r, n) => {
               const opts = unitOptions(byId.get(r.item), units);
               return (
-                <li key={r.key} className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-line p-3" aria-label={`Material ${n + 1}`}>
+                <li key={r.key} className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-line p-3">
                   <div className="flex items-end gap-2">
                     <Field label={`Material ${n + 1}`} htmlFor={`plan-item-${r.key}`} className="min-w-0 flex-1">
                       <Select id={`plan-item-${r.key}`} value={r.item} onChange={(e) => update(r.key, { item: e.target.value, unit: "" })}>
