@@ -90,9 +90,11 @@ insert into t select 'o2', public.create_order('aaaaaaaa-0000-0000-0000-00000000
   gen_random_uuid());
 select public.confirm_order((select id from t where k = 'o2'));
 reset role;
+insert into t select 'job2', j.id from public.production_jobs j join public.order_items i on i.id = j.order_item_id
+  where i.order_id = (select id from t where k = 'o2');
 select tests.login('a0000000-0000-0000-0000-000000000003');
-select lives_ok($$ select public.cancel_production_job((select j.id from public.production_jobs j join public.order_items i on i.id = j.order_item_id
-    where i.order_id = (select id from t where k = 'o2')), 'Tailor made it at home') $$, 'The production manager cancels the job');
+select lives_ok($$ select public.cancel_production_job((select id from t where k = 'job2'), 'Tailor made it at home') $$,
+  'The production manager cancels the job');
 reset role;
 insert into public.payments (business_id, order_id, amount_minor, method)
   values ('aaaaaaaa-0000-0000-0000-000000000000', (select id from t where k = 'o2'), 4000000, 'cash');
