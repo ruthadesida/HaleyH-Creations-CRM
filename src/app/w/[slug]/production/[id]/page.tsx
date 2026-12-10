@@ -222,7 +222,7 @@ async function Job({ params }: PageProps<"/w/[slug]/production/[id]">) {
             <SectionTitle action={open && <AssignSheet slug={slug} jobId={id} makers={makers ?? []} maker={job.maker_id ?? ""} due={job.due_date ?? ""} />}>Details</SectionTitle>
             <Card className="px-4">
               <dl>
-                <Detail label="Product">{job.products?.name}</Detail>
+                <Detail label="Product">{job.products?.name ?? (job.kind === "order" ? "Custom piece for this order" : "—")}</Detail>
                 <Detail label="Started">{job.start_date ? formatDate(job.start_date) : "Not yet"}</Detail>
                 {job.completed_at && <Detail label="Completed">{formatDate(job.completed_at.slice(0, 10))}</Detail>}
                 {makerLoc && <Detail label="Maker's location">{makerLoc.name}</Detail>}

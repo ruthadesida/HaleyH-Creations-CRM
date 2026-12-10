@@ -22,12 +22,12 @@ insert into t select 'variant', id from public.product_variants where sku = 'KAF
 select public.post_opening_batch(public.save_opening_batch('aaaaaaaa-0000-0000-0000-000000000000', 'o.csv', null, jsonb_build_array(
   jsonb_build_object('line', 2, 'code', 'KAF', 'location_id', tests.loc('Finished goods / showroom'), 'quantity', 4, 'unit', 'pc', 'unit_cost', ''))), gen_random_uuid());
 
--- An order whose only line is a custom made-to-order item stays "confirmed" (nothing is being made here).
+-- An order whose only line is a custom made-to-order item goes to production (migration 0046), not straight to ready.
 insert into t select 'custom', public.create_order('aaaaaaaa-0000-0000-0000-000000000000', 'cccccccc-0000-0000-0000-00000000000a',
   '[{"description":"Custom agbada","quantity":1,"unit_price_minor":5000000,"item_type":"made_to_order"}]'::jsonb, gen_random_uuid());
 select public.confirm_order((select id from t where k = 'custom'));
 select results_eq($$ select fulfilment_stage::text from public.orders where id = (select id from t where k = 'custom') $$,
-  array['confirmed'], 'A custom made-to-order order is not called ready to dispatch');
+  array['in_production'], 'A custom made-to-order order is being made, not ready to dispatch');
 
 -- An order with no items cannot be confirmed (and so can never look dispatched).
 insert into t select 'empty', public.create_order('aaaaaaaa-0000-0000-0000-000000000000', 'cccccccc-0000-0000-0000-00000000000a',

@@ -4182,6 +4182,7 @@ export type Database = {
           id: string
           kind: string
           name: string
+          order_item_id: string | null
           purchase_factor: number | null
           purchase_unit: string | null
           reorder_level: number | null
@@ -4205,6 +4206,7 @@ export type Database = {
           id?: string
           kind: string
           name: string
+          order_item_id?: string | null
           purchase_factor?: number | null
           purchase_unit?: string | null
           reorder_level?: number | null
@@ -4228,6 +4230,7 @@ export type Database = {
           id?: string
           kind?: string
           name?: string
+          order_item_id?: string | null
           purchase_factor?: number | null
           purchase_unit?: string | null
           reorder_level?: number | null
