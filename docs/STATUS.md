@@ -47,6 +47,10 @@ Legend: ✅ works and tested · 🧪 built, verification pending · 🚧 in prog
 | Opening stock import (template, mapping, preview, approval, reversal) | ✅ | Database-tested; UI built |
 | Moving average valuation | ✅ | `docs/COSTING.md` |
 
+### Stock counting on the phone (2026-12-10)
+- **Works:** Opening stock → Add items: any staff member counts items one by one (search or new material, unit conversion, optional cost), the list saves as they go, Send for approval, owner approves or sends it back to fix (problem lines are marked). The same item can't be counted on two open lists. Products can be added without a selling price by any staff member (owners price them).
+- **Not built:** editing a line (remove it and add it again); counting by barcode.
+
 ## Purchasing (Phase 2)
 
 | Feature | Status | Notes |
@@ -89,6 +93,10 @@ Legend: ✅ works and tested · 🧪 built, verification pending · 🚧 in prog
 | Order edits after confirmation | ⬜ | Cancel and re-create for now |
 | Exchange linked to its replacement order (both orders show the link) | ✅ | Front office or owner; same customer only |
 | Returns to inspect list for production (Production → Returns to inspect) | ✅ | No customer, price or payment details |
+
+### Order photos and measurements (2026-12-10)
+- **Works:** photos of the wanted item on the order (camera or gallery; archived, never deleted) and one measurement sheet per order (inches or cm, 20 standard measurements + notes). The production manager sees both on the order's job.
+- **Not built:** photos or measurements per item line (one set per order); saving the sheet back to the customer's profile; adding photos while creating the order (add them on the order page right after).
 
 ## Reports and tools (Phase 4)
 

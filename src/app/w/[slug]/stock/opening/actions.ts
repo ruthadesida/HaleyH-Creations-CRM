@@ -124,12 +124,13 @@ export async function postOpening(slug: string, id: string, key: string) {
 }
 
 export async function discardOpening(slug: string, id: string) {
-  await authorize(slug, can.production);
+  await authorize(slug, can.countStock);
+  if (!uuid.safeParse(id).success) return { ok: false, message: "Refresh the page and try again." };
   const supabase = await createClient();
   const { error } = await supabase.rpc("discard_opening_batch", { p_batch_id: id });
   if (error) return { ok: false, message: friendlyDbError(error) };
   refresh();
-  return { ok: true, message: "Draft discarded. Nothing was posted." };
+  return { ok: true, message: "Discarded. Nothing was posted." };
 }
 
 export async function reverseOpening(slug: string, id: string, reason: string, key: string) {
@@ -141,4 +142,97 @@ export async function reverseOpening(slug: string, id: string, reason: string, k
   if (error) return { ok: false, message: friendlyDbError(error) };
   refresh();
   return { ok: true, message: "Batch reversed. You can import a corrected file." };
+}
+
+/* ------------------- Entering opening stock item by item ------------------- */
+
+const entrySchema = z.object({
+  item_id: z.string().uuid().optional(),
+  // A new material (production and owners only; the database checks).
+  code: z.string().trim().max(60).optional(),
+  name: z.string().trim().max(200).optional(),
+  kind: z.enum(["raw_material", "packaging"]).optional(),
+  base_unit: z.string().trim().max(10).optional(),
+  category: z.string().trim().max(80).optional(),
+  colour: z.string().trim().max(60).optional(),
+  location_id: z.string().uuid("Choose where it is."),
+  quantity: z.string().trim().regex(/^\d+(\.\d{1,4})?$/, "Enter how many, like 12 or 2.5."),
+  unit: z.string().trim().min(1, "Choose the unit.").max(10),
+  cost: z.string().trim().max(30).optional(),
+});
+export type EntryInput = z.input<typeof entrySchema>;
+
+/** A short readable code for a new material, e.g. "BLACKTHREA-7K2Q". */
+function newCode(name: string) {
+  const stem = name.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10) || "ITEM";
+  const tail = Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b % 32]).join("");
+  return `${stem}-${tail}`;
+}
+
+export async function addEntry(slug: string, input: EntryInput): Promise<{ ok: boolean; message: string }> {
+  const { business } = await authorize(slug, can.countStock);
+  const parsed = entrySchema.safeParse({ ...input, quantity: String(input.quantity ?? "").replace(/,/g, "") });
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Check the item." };
+  const e = parsed.data;
+  const costText = e.cost ?? "";
+  const cost = costText ? parseMoneyInput(costText) : null;
+  if (costText && cost === null) return { ok: false, message: "Enter the cost like 2500, or leave it blank if you don't know it." };
+
+  const supabase = await createClient();
+  let line: Record<string, unknown>;
+  if (e.item_id) {
+    line = { item_id: e.item_id };
+  } else {
+    if (!e.name) return { ok: false, message: "Choose an item from the list, or type the name of a new one." };
+    if (!e.kind || !e.base_unit) return { ok: false, message: "Choose the type and the unit it's counted in." };
+    let code = e.code;
+    if (!code) {
+      // A fresh code that isn't taken (an existing code would attach the count to that item).
+      for (let i = 0; i < 5 && !code; i++) {
+        const c = newCode(e.name);
+        const { data } = await supabase.from("stock_items").select("id").eq("business_id", business.id).ilike("code", c).maybeSingle();
+        if (!data) code = c;
+      }
+      if (!code) return { ok: false, message: "Something went wrong. Please try again." };
+    }
+    line = { code, name: e.name, kind: e.kind, base_unit: e.base_unit, category: e.category ?? "", colour: e.colour ?? "" };
+  }
+  const { error } = await supabase.rpc("add_opening_entry", {
+    p_business_id: business.id,
+    p_line: { ...line, location_id: e.location_id, quantity: e.quantity, unit: e.unit, unit_cost: cost === null ? "" : String(cost) },
+  });
+  if (error) return { ok: false, message: friendlyDbError(error) };
+  refresh();
+  return { ok: true, message: "Added to your list." };
+}
+
+export async function removeEntry(slug: string, lineId: number): Promise<{ ok: boolean; message: string }> {
+  await authorize(slug, can.countStock);
+  if (!Number.isSafeInteger(lineId) || lineId <= 0) return { ok: false, message: "Refresh the page and try again." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("remove_opening_entry", { p_line_id: lineId });
+  if (error) return { ok: false, message: friendlyDbError(error) };
+  refresh();
+  return { ok: true, message: "Removed from your list." };
+}
+
+export async function submitList(slug: string, id: string): Promise<{ ok: boolean; message: string }> {
+  await authorize(slug, can.countStock);
+  if (!uuid.safeParse(id).success) return { ok: false, message: "Refresh the page and try again." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("submit_opening_batch", { p_batch_id: id });
+  if (error) return { ok: false, message: friendlyDbError(error) };
+  refresh();
+  return { ok: true, message: "Sent. An owner will check and approve it." };
+}
+
+/** An owner sends a waiting list back to the person who entered it, so they can fix it. */
+export async function returnList(slug: string, id: string): Promise<{ ok: boolean; message: string }> {
+  await authorize(slug, can.own);
+  if (!uuid.safeParse(id).success) return { ok: false, message: "Refresh the page and try again." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("return_opening_batch", { p_batch_id: id });
+  if (error) return { ok: false, message: friendlyDbError(error) };
+  refresh();
+  return { ok: true, message: "Sent back. They can fix it and send it again." };
 }

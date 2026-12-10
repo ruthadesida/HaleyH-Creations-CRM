@@ -7,26 +7,10 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field, FormError, Input, Select, Textarea } from "@/components/ui/field";
 import { GROUP_LABEL, type AccountGroup } from "@/lib/books";
+import { shrinkImage as shrink } from "@/lib/shrink-image";
 import { recordExpense, uploadReceipt } from "./actions";
 
 export type ExpenseOption = { option_kind: string; id: string; code: string; name: string; account_group: string };
-
-/** Makes a phone photo small enough to upload quickly (longest side 1600 px, JPEG). PDFs and anything the browser can't draw pass through. */
-async function shrink(file: File): Promise<File> {
-  if (!file.type.startsWith("image/") || file.size < 900_000) return file;
-  try {
-    const bitmap = await createImageBitmap(file);
-    const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
-    canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.82));
-    return blob ? new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }) : file;
-  } catch {
-    return file;
-  }
-}
 
 export function ExpenseForm({ slug, options, today, isOwner }: { slug: string; options: ExpenseOption[]; today: string; isOwner: boolean }) {
   const router = useRouter();

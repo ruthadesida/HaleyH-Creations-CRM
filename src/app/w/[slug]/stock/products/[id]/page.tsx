@@ -75,7 +75,8 @@ async function Product({ params }: PageProps<"/w/[slug]/stock/products/[id]">) {
                     {v.archived_at && <Chip tone="neutral" className="ml-2 align-middle">Archived</Chip>}
                   </p>
                   <p className="text-sm text-muted">
-                    {v.sku ?? "No SKU"} · <Money minor={v.price_minor ?? p.base_price_minor} currency={business.currency} /> ·{" "}
+                    {v.sku ?? "No SKU"} ·{" "}
+                    {can.office(role) && <>{(v.price_minor ?? p.base_price_minor) > 0 ? <Money minor={v.price_minor ?? p.base_price_minor} currency={business.currency} /> : "No price"} ·{" "}</>}
                     {item ? <Link href={`/w/${slug}/stock/items/${item.id}`} className="underline underline-offset-4">{formatQty(qty, item.base_unit)} on hand</Link> : "no stock item"}
                   </p>
                   {showCosts && (() => {
@@ -83,7 +84,7 @@ async function Product({ params }: PageProps<"/w/[slug]/stock/products/[id]">) {
                     const m = margin(v.price_minor ?? p.base_price_minor, cost);
                     return (
                       <p className="text-sm text-muted">
-                        {cost === null ? "No cost price" : <>Cost <Money minor={cost} currency={business.currency} />{variantCost.has(v.id) ? " (this size)" : ""}{m !== null && ` · margin ${m}%`}</>}
+                        {cost === null ? "No cost price" : <>Cost <Money minor={cost} currency={business.currency} />{variantCost.has(v.id) ? " (this size)" : ""}{m !== null && can.office(role) && ` · margin ${m}%`}</>}
                       </p>
                     );
                   })()}

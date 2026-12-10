@@ -74,6 +74,8 @@ export const can = {
   office: (role: Role) => role === "owner" || role === "front_office",
   /** Production and stock work: materials, makers, locations, transfers, counts. */
   production: (role: Role) => role === "owner" || role === "production_manager",
+  /** Counting opening stock: every staff role counts any kind (cover when someone is off); each list records who entered it and an owner approves it. */
+  countStock: (role: Role) => role === "owner" || role === "production_manager" || role === "front_office",
   /** Corrections, refunds, voids, prices, approvals, archiving customers. */
   manage: (role: Role) => role === "owner",
   /** Staff, permissions and business settings. */

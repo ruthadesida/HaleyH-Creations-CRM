@@ -211,15 +211,15 @@ test("owner, production manager and front office run Phase 1 stock end to end", 
   });
 
   const officePage = await newUserPage(browser);
-  await test.step("front office sees finished goods only, never raw materials", async () => {
+  await test.step("front office sees materials (to cover for production) but never their costs", async () => {
     await signIn(officePage, office);
     await officePage.goto(`${base()}/stock?kind=raw_material`);
     await expect(officePage.getByRole("heading", { level: 1, name: "Stock" })).toBeVisible();
-    await expect(officePage.getByRole("main")).not.toContainText("Metal zip 20 cm");
+    await expect(officePage.getByRole("main")).toContainText("Metal zip 20 cm");
     await expect(officePage.getByRole("main")).not.toContainText("₦");
-    // Not just hidden by the page: the database returns no raw materials to them.
-    const { data: raw } = await office.client.from("stock_items").select("id").eq("business_id", business.id).eq("kind", "raw_material");
-    expect(raw ?? []).toEqual([]);
+    // Costs are hidden by the database, not just the page.
+    const { error: costError } = await office.client.from("stock_items").select("avg_cost").eq("business_id", business.id);
+    expect(costError).not.toBeNull();
     await officePage.goto(`${base()}/stock/counts`);
     await expect(officePage.getByRole("heading", { level: 1, name: "Not found" })).toBeVisible();
   });

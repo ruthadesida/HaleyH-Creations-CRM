@@ -6,7 +6,7 @@ import { Field, FormError, Input, Select, Textarea } from "@/components/ui/field
 import type { ActionState } from "@/lib/action-state";
 import { listInput, makeSku } from "@/lib/validation/stock";
 
-export function ProductForm({ action }: { action: (p: ActionState, fd: FormData) => Promise<ActionState> }) {
+export function ProductForm({ action, canPrice = true }: { action: (p: ActionState, fd: FormData) => Promise<ActionState>; canPrice?: boolean }) {
   const [state, formAction, pending] = useActionState(action, {});
   const v = (k: string, d = "") => state.values?.[k] ?? d;
   const [sizes, setSizes] = useState(v("sizes"));
@@ -39,14 +39,19 @@ export function ProductForm({ action }: { action: (p: ActionState, fd: FormData)
             <option value="made_to_order">Made to order</option>
           </Select>
         </Field>
-        <Field label="Selling price (₦)" htmlFor="price" error={err("price")}>
-          <Input id="price" name="price" inputMode="decimal" defaultValue={v("price")} placeholder="45000" />
-        </Field>
-        <Field label="Cost price (₦)" htmlFor="cost" optional error={err("cost")}
-          hint="What one costs you. Used for profit when an item has no production or purchase cost. Only owners (and staff you allow to see costs) see it.">
-          <Input id="cost" name="cost" inputMode="decimal" defaultValue={v("cost")} placeholder="20000" />
-        </Field>
+        {canPrice && (
+          <>
+            <Field label="Selling price (₦)" htmlFor="price" optional error={err("price")} hint="Leave blank if it isn't priced yet.">
+              <Input id="price" name="price" inputMode="decimal" defaultValue={v("price")} placeholder="45000" />
+            </Field>
+            <Field label="Cost price (₦)" htmlFor="cost" optional error={err("cost")}
+              hint="What one costs you. Used for profit when an item has no production or purchase cost. Only owners (and staff you allow to see costs) see it.">
+              <Input id="cost" name="cost" inputMode="decimal" defaultValue={v("cost")} placeholder="20000" />
+            </Field>
+          </>
+        )}
       </div>
+      {!canPrice && <p className="text-sm text-muted">An owner adds the selling price later. Until then the product shows &ldquo;No price&rdquo;.</p>}
       <fieldset className="flex flex-col gap-5 rounded-[var(--radius-card)] border border-line bg-surface p-4">
         <legend className="px-1 font-medium">Variants</legend>
         <Field label="Sizes" htmlFor="sizes" optional hint="Separate with commas, e.g. S, M, L or 38, 39, 40">

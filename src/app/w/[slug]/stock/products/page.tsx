@@ -27,7 +27,7 @@ async function Products({ params, searchParams }: PageProps<"/w/[slug]/stock/pro
   if ((products ?? []).length === 0 && !q) {
     return (
       <EmptyState title="No products yet"
-        action={can.manage(role) && <ButtonLink href={`/w/${slug}/stock/products/new`} variant="gold"><Plus aria-hidden /> Add the first product</ButtonLink>}>
+        action={can.countStock(role) && <ButtonLink href={`/w/${slug}/stock/products/new`} variant="gold"><Plus aria-hidden /> Add the first product</ButtonLink>}>
         Products are what you sell. Each size and colour becomes a variant with its own stock.
       </EmptyState>
     );
@@ -50,10 +50,11 @@ async function Products({ params, searchParams }: PageProps<"/w/[slug]/stock/pro
                     <span className="text-sm text-muted">{CATEGORY_LABEL[p.category]} · {live.length} variant{live.length === 1 ? "" : "s"}</span>
                   </span>
                   <span className="flex items-center gap-2">
-                    <span className="text-right text-sm">
+                    {/* Selling prices are for the office and owners, not production. */}
+                    {can.office(role) && <span className="text-right text-sm">
                       {max === 0 ? <span className="text-muted">No price</span>
                         : <><Money minor={min} currency={business.currency} />{max !== min && <> – <Money minor={max} currency={business.currency} /></>}</>}
-                    </span>
+                    </span>}
                     <ChevronRight aria-hidden className="size-4 text-muted" />
                   </span>
                 </Link>
@@ -69,7 +70,7 @@ async function Products({ params, searchParams }: PageProps<"/w/[slug]/stock/pro
 async function Actions({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const { role } = await pageWorkspace(slug, (r) => can.office(r) || can.production(r));
-  return can.manage(role) ? <ButtonLink href={`/w/${slug}/stock/products/new`} variant="gold"><Plus aria-hidden /> New product</ButtonLink> : null;
+  return can.countStock(role) ? <ButtonLink href={`/w/${slug}/stock/products/new`} variant="gold"><Plus aria-hidden /> New product</ButtonLink> : null;
 }
 
 export default function Page(props: PageProps<"/w/[slug]/stock/products">) {

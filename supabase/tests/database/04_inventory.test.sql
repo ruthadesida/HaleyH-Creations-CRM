@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 \ir ../shared/fixtures.psql
 
-select plan(36);
+select plan(37);
 
 grant usage on schema tests to authenticated;
 create or replace function tests.loc(p_name text) returns uuid language sql stable as $$
@@ -192,8 +192,10 @@ insert into public.product_variants (business_id, product_id, size, colour, sku)
 reset role;
 
 select tests.login('a0000000-0000-0000-0000-000000000002');
-select results_eq($$ select kind from public.stock_items $$, array['finished_good'],
-  'Front office sees finished goods only (variant stock item created automatically), not raw materials');
+select ok((select count(distinct kind) from public.stock_items) > 1 and exists (select 1 from public.stock_items where kind = 'finished_good'),
+  'Front office sees every kind of stock (cover when someone is off), including the variant created automatically');
+select ok((select count(*) from public.stock_movements m join public.stock_items i on i.id = m.stock_item_id where i.kind = 'raw_material') > 0,
+  '... and the movements behind raw-material levels, so on-hand is right');
 select throws_ok($$ select avg_cost from public.stock_items $$, '42501', null, 'Costs are never selectable directly');
 select throws_ok(
   $$ select public.post_transfer('aaaaaaaa-0000-0000-0000-000000000000', tests.item('WD-M-BLU'), tests.loc('Raw material store'),

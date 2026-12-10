@@ -1,4 +1,4 @@
-import { ChevronRight, FileUp } from "lucide-react";
+import { ChevronRight, FileUp, ListPlus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Opening stock" };
 
 async function Batches({ params }: PageProps<"/w/[slug]/stock/opening">) {
   const { slug } = await params;
-  const { business } = await pageWorkspace(slug, can.production);
+  const { business } = await pageWorkspace(slug, can.countStock);
   const supabase = await createClient();
   const { data: batches } = await supabase.from("opening_batches")
     .select("id, reference, effective_date, status, file_name, created_at, opening_batch_lines(count)")
@@ -22,8 +22,8 @@ async function Batches({ params }: PageProps<"/w/[slug]/stock/opening">) {
   if ((batches ?? []).length === 0) {
     return (
       <EmptyState title="No opening stock yet"
-        action={<ButtonLink href={`/w/${slug}/stock/opening/new`} variant="gold"><FileUp aria-hidden /> Import opening stock</ButtonLink>}>
-        Import what you have on the cutover date from a spreadsheet. An owner approves it before it counts.
+        action={<ButtonLink href={`/w/${slug}/stock/opening/add`} variant="gold"><ListPlus aria-hidden /> Add items</ButtonLink>}>
+        Count what you have on hand, item by item on your phone. An owner approves each list before it counts.
       </EmptyState>
     );
   }
@@ -38,7 +38,7 @@ async function Batches({ params }: PageProps<"/w/[slug]/stock/opening">) {
                 <span className="min-w-0">
                   <span className="block font-medium">{b.reference} · {b.opening_batch_lines[0]?.count ?? 0} lines</span>
                   <span className="block truncate text-sm text-muted">
-                    Dated {formatDate(b.effective_date)} · {b.file_name ?? "no file name"} · prepared {formatDateTime(b.created_at, business.timezone)}
+                    Dated {formatDate(b.effective_date)} · {b.file_name ?? "entered by hand"} · prepared {formatDateTime(b.created_at, business.timezone)}
                   </span>
                 </span>
                 <span className="flex items-center gap-2">
@@ -56,14 +56,19 @@ async function Batches({ params }: PageProps<"/w/[slug]/stock/opening">) {
 
 async function Actions({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  await pageWorkspace(slug, can.production);
-  return <ButtonLink href={`/w/${slug}/stock/opening/new`} variant="gold"><FileUp aria-hidden /> Import</ButtonLink>;
+  const { role } = await pageWorkspace(slug, can.countStock);
+  return (
+    <div className="flex flex-wrap gap-2">
+      {can.production(role) && <ButtonLink href={`/w/${slug}/stock/opening/new`} variant="secondary"><FileUp aria-hidden /> Import a file</ButtonLink>}
+      <ButtonLink href={`/w/${slug}/stock/opening/add`} variant="gold"><ListPlus aria-hidden /> Add items</ButtonLink>
+    </div>
+  );
 }
 
 export default function Page(props: PageProps<"/w/[slug]/stock/opening">) {
   return (
     <>
-      <PageHeader title="Opening stock" description="What you had on the cutover date. Imported once, approved by an owner, reversible."
+      <PageHeader title="Opening stock" description="What you had on the cutover date. Counted once, approved by an owner, reversible."
         actions={<Suspense><Actions params={props.params} /></Suspense>} />
       <Suspense fallback={<div className="h-72 animate-pulse rounded-[var(--radius-card)] bg-ink/5" />}>
         <Batches {...props} />

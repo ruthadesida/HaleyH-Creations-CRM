@@ -14,6 +14,118 @@ export type Database = {
   }
   public: {
     Tables: {
+      order_measurements: {
+        Row: {
+          business_id: string
+          notes: string | null
+          order_id: string
+          sizes: Json
+          unit: Database["public"]["Enums"]["measurement_unit"]
+          updated_at: string
+          updated_by: string
+        }
+        ComputedFields: never
+        Insert: {
+          business_id: string
+          notes?: string | null
+          order_id: string
+          sizes?: Json
+          unit?: Database["public"]["Enums"]["measurement_unit"]
+          updated_at?: string
+          updated_by?: string
+        }
+        Update: {
+          business_id?: string
+          notes?: string | null
+          order_id?: string
+          sizes?: Json
+          unit?: Database["public"]["Enums"]["measurement_unit"]
+          updated_at?: string
+          updated_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_measurements_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_measurements_business_id_order_id_fkey"
+            columns: ["business_id", "order_id"]
+            isOneToOne: false
+            referencedRelation: "order_summaries"
+            referencedColumns: ["business_id", "id"]
+          },
+          {
+            foreignKeyName: "order_measurements_business_id_order_id_fkey"
+            columns: ["business_id", "order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["business_id", "id"]
+          },
+        ]
+      }
+      order_photos: {
+        Row: {
+          archived_at: string | null
+          archived_by: string | null
+          business_id: string
+          caption: string | null
+          created_at: string
+          id: string
+          order_id: string
+          path: string
+          uploaded_by: string
+        }
+        ComputedFields: never
+        Insert: {
+          archived_at?: string | null
+          archived_by?: string | null
+          business_id: string
+          caption?: string | null
+          created_at?: string
+          id?: string
+          order_id: string
+          path: string
+          uploaded_by?: string
+        }
+        Update: {
+          archived_at?: string | null
+          archived_by?: string | null
+          business_id?: string
+          caption?: string | null
+          created_at?: string
+          id?: string
+          order_id?: string
+          path?: string
+          uploaded_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_photos_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_photos_business_id_order_id_fkey"
+            columns: ["business_id", "order_id"]
+            isOneToOne: false
+            referencedRelation: "order_summaries"
+            referencedColumns: ["business_id", "id"]
+          },
+          {
+            foreignKeyName: "order_photos_business_id_order_id_fkey"
+            columns: ["business_id", "order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["business_id", "id"]
+          },
+        ]
+      }
       accounts: {
         Row: {
           account_group: string
@@ -5078,6 +5190,19 @@ export type Database = {
       }
     }
     Functions: {
+      job_order_reference: {
+        Args: { p_job: string }
+        Returns: {
+          order_id: string
+          order_number: string
+        }[]
+      }
+      add_opening_entry: { Args: { p_business_id: string; p_line: Json }; Returns: string }
+      opening_lines_with_cost: { Args: { p_batch_id: string }; Returns: number[] }
+      remove_opening_entry: { Args: { p_line_id: number }; Returns: undefined }
+      submit_opening_batch: { Args: { p_batch_id: string }; Returns: undefined }
+      return_opening_batch: { Args: { p_batch_id: string }; Returns: undefined }
+      opening_batch_problems: { Args: { p_batch_id: string }; Returns: { line: number; message: string }[] }
       accept_invitation: { Args: { p_token: string }; Returns: string }
       account_ledger: {
         Args: { p_account_id: string; p_from: string; p_to: string }

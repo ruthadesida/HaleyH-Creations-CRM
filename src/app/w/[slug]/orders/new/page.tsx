@@ -40,7 +40,8 @@ async function NewOrder({ searchParams, params }: PageProps<"/w/[slug]/orders/ne
         const stockId = Array.isArray(v.stock_items) ? v.stock_items[0]?.id : (v.stock_items as { id: string } | null)?.id;
         return {
           id: v.id, product: p.name, label: [v.size, v.colour, v.length].filter(Boolean).join(" / "),
-          price: v.price_minor ?? p.base_price_minor, size: v.size, colour: v.colour,
+          // No price yet (0): leave the price for staff to type, never prefill ₦0.
+          price: (v.price_minor ?? p.base_price_minor) || null, size: v.size, colour: v.colour,
           available: stockId ? avail.get(stockId) ?? 0 : 0, madeToOrder: p.default_item_type === "made_to_order",
         };
       }).sort((a, b) => a.product.localeCompare(b.product) || a.label.localeCompare(b.label))} />

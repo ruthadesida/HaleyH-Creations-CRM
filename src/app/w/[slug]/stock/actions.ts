@@ -124,9 +124,12 @@ export async function saveSupplier(slug: string, id: string | null, _prev: Actio
 /* ------------------------------ Products ------------------------------ */
 
 export async function createProduct(slug: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
-  const { business } = await authorize(slug, can.manage);
+  const { business, role } = await authorize(slug, can.countStock);
+  const owner = can.manage(role);
   const values = formValues(formData);
-  const price = parseMoneyInput(String(formData.get("price") ?? ""));
+  // Selling price: optional, owners only (other staff add products unpriced; 0 = "No price").
+  const priceText = owner ? String(formData.get("price") ?? "").trim() : "";
+  const price = priceText ? parseMoneyInput(priceText) : 0;
   const parsed = productSchema.safeParse({
     ...Object.fromEntries(formData),
     sizes: listInput(formData.get("sizes")),
@@ -134,8 +137,8 @@ export async function createProduct(slug: string, _prev: ActionState, formData: 
     lengths: listInput(formData.get("lengths")),
   });
   if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error), values };
-  if (price === null) return { fieldErrors: { price: "Enter a selling price like 45000." }, values };
-  const costText = String(formData.get("cost") ?? "").trim();
+  if (price === null) return { fieldErrors: { price: "Enter a selling price like 45000, or leave it blank." }, values };
+  const costText = owner ? String(formData.get("cost") ?? "").trim() : "";
   const cost = costText ? parseMoneyInput(costText) : null;
   if (costText && cost === null) return { fieldErrors: { cost: "Enter the cost price like 20000, or leave it blank." }, values };
   const p = parsed.data;
@@ -153,7 +156,7 @@ export async function createProduct(slug: string, _prev: ActionState, formData: 
   const lengths = p.lengths.length ? p.lengths : [null];
   const variants = sizes.flatMap((size) => colours.flatMap((colour) => lengths.map((length) => ({
     business_id: business.id, product_id: product.id, size, colour, length,
-    sku: makeSku(p.sku_prefix, [size, colour, length]), price_minor: price,
+    sku: makeSku(p.sku_prefix, [size, colour, length]), price_minor: owner && price > 0 ? price : null,
   }))));
   if (variants.length > 200) return { message: "That's more than 200 variants. Add fewer sizes or colours at once.", values };
   const { error: vError } = await supabase.from("product_variants").insert(variants);

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { type Cookie, expect, test } from "@playwright/test";
 import {
-  SKIP_REASON, type TestUser, createBusiness, createUser, hasLocalSupabase, itemId, seedOpeningStock, seedPhase2, seedPhase3, signIn,
+  SKIP_REASON, type TestUser, createBusiness, createUser, hasLocalSupabase, itemId, locationIds, seedOpeningStock, seedPhase2, seedPhase3, signIn,
 } from "./support/world";
 
 /**
@@ -29,6 +29,11 @@ test.beforeAll(async ({ browser }) => {
   slug = business.slug;
   const batch = await seedOpeningStock(owner, business.id);
   const zip = (await itemId(business.id, "ZIP-20"))!;
+  // A list being entered item by item (shows on the add page and as its own batch page).
+  const { data: entering, error: enterError } = await owner.client.rpc("add_opening_entry", {
+    p_business_id: business.id, p_line: { item_id: zip, location_id: (await locationIds(owner.client, business.id))["Production floor"], quantity: "5", unit: "pc", unit_cost: "" },
+  });
+  if (enterError || !entering) throw new Error(`add_opening_entry failed: ${enterError?.message}`);
   const p2 = await seedPhase2(owner, business.id);
   const p3 = await seedPhase3(owner, business.id, p2.variant);
   const { error: costError } = await owner.client.rpc("set_product_cost", { p_product: p2.product, p_variant: null as unknown as string, p_cost_minor: 2000000 });
@@ -120,6 +125,8 @@ test.beforeAll(async ({ browser }) => {
     { path: `${w}/stock/locations`, heading: "" },
     { path: `${w}/stock/opening`, heading: "" },
     { path: `${w}/stock/opening/new`, heading: "" },
+    { path: `${w}/stock/opening/add`, heading: "Add opening stock" },
+    { path: `${w}/stock/opening/${entering}`, heading: "" },
     { path: `${w}/stock/opening/${batch}`, heading: "" },
     { path: `${w}/customers`, heading: "" },
     { path: `${w}/customers/new`, heading: "" },

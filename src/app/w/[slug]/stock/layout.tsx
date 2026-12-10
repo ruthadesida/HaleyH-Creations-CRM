@@ -19,6 +19,8 @@ async function Tabs({ params }: { params: Promise<{ slug: string }> }) {
       { href: `${base}/makers`, label: "Makers" },
       { href: `${base}/locations`, label: "Locations" },
     );
+  } else if (can.countStock(role)) {
+    tabs.push({ href: `${base}/opening`, label: "Opening stock" });
   }
   return <StockNav tabs={tabs} />;
 }

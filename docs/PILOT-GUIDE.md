@@ -29,6 +29,11 @@ The cutover date is the day this app takes over stock from Zoho. From that day, 
 
 ## 4. Count and import opening stock
 
+**Easiest on a phone: Stock → Opening stock → Add items.** Each person counts what is in front of them, one item at a time: search for it (or type a new material), enter how many and where it is, and the cost only if known. The list saves as you go. Tap **Send for approval** when done; an owner opens the list and taps **Approve and post**. Anyone on the staff can count anything, so work carries on when someone is off; each list shows who entered it. A dress or bag that isn't listed yet: **Stock → Products → New product** (no price needed; an owner adds prices later).
+
+The spreadsheet import below is still there for large counts.
+
+
 1. On the cutover date, count everything at every location (including stock held by external makers).
 2. **Stock → Opening stock → Import → Download template.** Fill one line per item per location:
 

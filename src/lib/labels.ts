@@ -140,6 +140,7 @@ export const STOCK_DOC_LABEL: Record<string, string> = {
 };
 
 export const BATCH_STATUS = {
+  entering: { label: "Being entered", tone: "gold" },
   draft: { label: "Waiting for owner approval", tone: "warn" },
   posted: { label: "Posted", tone: "success" },
   reversed: { label: "Reversed", tone: "neutral" },

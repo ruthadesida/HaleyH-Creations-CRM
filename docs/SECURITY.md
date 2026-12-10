@@ -30,6 +30,12 @@ Customer contact details and measurements, order values, payment records, staff 
 
 Private `branding` bucket, folder per business: owners upload and remove, members read (RLS on `storage.objects`). PNG, JPEG and WebP only, checked by the bucket and by the file's own bytes in `uploadLogo`; no SVG (it can carry script). `businesses.logo_path` must point into the business's own folder (check constraint). `/w/[slug]/logo` serves it through the viewer's session with `nosniff` and a sandboxing CSP. The invoice payment details and TIN are readable by every member of the business, production included: they are printed for customers, so they are not treated as payment records.
 
+## Order photos and stock lists (2026-12-10)
+
+- Order photos are private files under `<business>/<order>/`; storage policies check the business and that the order belongs to it; a photo row can only point into its own order's folder; photos are served through `/w/[slug]/order-photos/[id]` with `sandbox` CSP and `nosniff`, never as public URLs. Removing a photo archives it; a trigger stamps who and when, and an archived photo can't be restored by editing the row. Photos, measurements, products and sizes are written to `audit_log`.
+- Production sees photos and measurements only for orders it has a job for, through RLS (`app.production_sees_order`), and never the order's customer, contact details or prices.
+- Opening stock lists: anyone on the staff may count anything (owner decision for cover when someone is off). Control is the owner's approval of every list plus the audit trail (who entered, who approved). The database refuses the same item and place, or the same new material, on two open lists, so the same stock can't be counted twice by two people. Costs typed by staff are stored but only shown to people allowed to see costs. Tested in `31_opening_entry` and `32_order_photos_measurements`.
+
 ## Known gaps / to do
 
 - CSP still allows `'unsafe-inline'` scripts. Move authenticated routes to nonce-based CSP via `proxy.ts` once auth is built, and add the Supabase origin to `connect-src`.

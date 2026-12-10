@@ -14,6 +14,8 @@ import { canViewCosts, formatQty, getLocations } from "@/lib/stock";
 import { createClient } from "@/lib/supabase/server";
 import { allocateJob, cancelJob, releaseJob, submitForQc } from "../actions";
 import { AssignSheet, CostsSheet, FeeSheet, MoveSheet, PlanSheet, QcSheet } from "./job-forms";
+import { OrderMedia } from "@/app/w/[slug]/orders/[id]/order-media";
+import { loadOrderMedia } from "@/lib/order-media";
 
 export const metadata: Metadata = { title: "Production job" };
 
@@ -46,6 +48,9 @@ async function Job({ params }: PageProps<"/w/[slug]/production/[id]">) {
     showCosts ? supabase.rpc("job_costs", { p_job: id }).then((r) => r.data?.[0]) : Promise.resolve(undefined),
     supabase.from("profiles").select("id, full_name"),
   ]);
+  // The order behind this job (if any): its photos and measurements, without customer details or prices.
+  const forOrder = (await supabase.rpc("job_order_reference", { p_job: id })).data?.[0];
+  const media = forOrder ? await loadOrderMedia(business.id, forOrder.order_id, business.timezone) : null;
   const makerLoc = job.maker_id ? locations.find((l) => l.maker_id === job.maker_id) : undefined;
   const atMaker = makerLoc && itemIds.length
     ? (await supabase.from("stock_balances").select("stock_item_id, on_hand").eq("location_id", makerLoc.id).in("stock_item_id", itemIds)).data ?? []
@@ -224,6 +229,11 @@ async function Job({ params }: PageProps<"/w/[slug]/production/[id]">) {
               </dl>
             </Card>
           </section>
+
+          {forOrder && media && (
+            <OrderMedia slug={slug} orderId={forOrder.order_id} photos={media.photos} measurements={media.measurements}
+              editable={false} title={`From order ${forOrder.order_number}`} />
+          )}
 
           {costs && (
             <section>

@@ -21,6 +21,8 @@ import { approveUnpaid, cancelOrder, confirmOrder, markDelivered, reserveStock, 
 import { formatMoney } from "@/lib/money";
 import { MessageSheet } from "./message-sheet";
 import { DispatchSheet, InspectButtons, PaymentSheet, ReturnSheet } from "./order-forms";
+import { OrderMedia } from "./order-media";
+import { loadOrderMedia } from "@/lib/order-media";
 
 export const metadata: Metadata = { title: "Order" };
 
@@ -29,7 +31,7 @@ async function Order({ params }: PageProps<"/w/[slug]/orders/[id]">) {
   const { business, role } = await pageWorkspace(slug, can.office);
   const supabase = await createClient();
   const { data: o } = await supabase.from("order_summaries")
-    .select("*, customers(id, full_name, phone, whatsapp)").eq("id", id).eq("business_id", business.id).maybeSingle();
+    .select("*, customers(id, full_name, phone, whatsapp, bust, waist, hip, measurement_unit)").eq("id", id).eq("business_id", business.id).maybeSingle();
   if (!o) notFound();
   const { data: items } = await supabase.from("order_items")
     .select("id, description, size, colour, quantity, unit_price_minor, item_type, variant_id, dispatched_quantity").eq("order_id", id).order("created_at");
@@ -46,6 +48,11 @@ async function Order({ params }: PageProps<"/w/[slug]/orders/[id]">) {
   const { data: replaces } = await supabase.from("order_returns").select("number, original:orders!order_returns_business_id_order_id_fkey(id, order_number)")
     .eq("business_id", business.id).eq("replacement_order_id", id);
   const { data: templates } = await supabase.from("message_templates").select("key, title, body").eq("business_id", business.id).order("key");
+  const media = await loadOrderMedia(business.id, id, business.timezone);
+  const cust = o.customers;
+  const custSizes = Object.fromEntries(([["bust", cust?.bust], ["waist", cust?.waist], ["hip", cust?.hip]] as const)
+    .filter(([, v]) => v !== null && v !== undefined).map(([k, v]) => [k, Number(v)]));
+  const prefill = cust?.measurement_unit && Object.keys(custSizes).length ? { unit: cust.measurement_unit, sizes: custSizes } : null;
   const profit = can.own(role) && o.confirmed_at ? (await supabase.rpc("order_profit", { p_order: id })).data?.[0] : undefined;
 
   const itemIds = new Set((items ?? []).map((i) => i.id));
@@ -172,6 +179,8 @@ async function Order({ params }: PageProps<"/w/[slug]/orders/[id]">) {
               </ul>
             </Card>
           </section>
+
+          <OrderMedia slug={slug} orderId={id} photos={media.photos} measurements={media.measurements} prefill={prefill} editable />
 
           {(dispatches ?? []).length > 0 && (
             <section>

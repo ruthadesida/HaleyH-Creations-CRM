@@ -20,7 +20,8 @@ async function StockLevels({ params, searchParams }: PageProps<"/w/[slug]/stock"
   const sp = await searchParams;
   const { business, role, user } = await pageWorkspace(slug, (r) => can.office(r) || can.production(r));
   const production = can.production(role);
-  const kind: Kind = production && typeof sp.kind === "string" && sp.kind in KINDS ? (sp.kind as Kind) : production ? "raw_material" : "finished_good";
+  // Everyone may look at every kind (so cover is possible when someone is off); each role starts on its own.
+  const kind: Kind = typeof sp.kind === "string" && sp.kind in KINDS ? (sp.kind as Kind) : production ? "raw_material" : "finished_good";
   const q = cleanSearch(sp.q);
   const low = sp.low === "1";
 
@@ -69,9 +70,7 @@ async function StockLevels({ params, searchParams }: PageProps<"/w/[slug]/stock"
   return (
     <>
       <div className="mb-5 flex flex-col gap-3">
-        {production && (
-          <FilterPills name="kind" base={base} current={kind} options={(Object.keys(KINDS) as Kind[]).map((k) => ({ value: k, label: KINDS[k] }))} />
-        )}
+        <FilterPills name="kind" base={base} current={kind} options={(Object.keys(KINDS) as Kind[]).map((k) => ({ value: k, label: KINDS[k] }))} />
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <SearchBar placeholder="Search name or code" className="flex-1" />
           {kind !== "finished_good" && (
@@ -92,7 +91,7 @@ async function StockLevels({ params, searchParams }: PageProps<"/w/[slug]/stock"
         <EmptyState title={q || low ? "Nothing matches" : `No ${KINDS[kind].toLowerCase()} yet`}
           action={production && kind !== "finished_good" && !q && !low
             ? <ButtonLink href={`${base}/items/new?kind=${kind}`} variant="gold"><Plus aria-hidden /> Add an item</ButtonLink>
-            : kind === "finished_good" && can.manage(role) && !q
+            : kind === "finished_good" && can.countStock(role) && !q
               ? <ButtonLink href={`${base}/products/new`} variant="gold"><Plus aria-hidden /> Add a product</ButtonLink>
               : undefined}>
           {kind === "finished_good" ? "Finished goods come from your products and their variants." : "Add materials here, or import them with your opening stock."}
@@ -137,9 +136,14 @@ async function StockLevels({ params, searchParams }: PageProps<"/w/[slug]/stock"
 async function Actions({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const { role } = await pageWorkspace(slug, (r) => can.office(r) || can.production(r));
-  if (!can.production(role)) return null;
+  if (!can.production(role)) {
+    return can.countStock(role)
+      ? <ButtonLink href={`/w/${slug}/stock/opening/add`} variant="gold"><Plus aria-hidden /> Add opening stock</ButtonLink>
+      : null;
+  }
   return (
     <>
+      <ButtonLink href={`/w/${slug}/stock/opening/add`} variant="secondary"><Plus aria-hidden /> Add opening stock</ButtonLink>
       <ButtonLink href={`/w/${slug}/stock/transfer`} variant="secondary"><ArrowLeftRight aria-hidden /> Move stock</ButtonLink>
       <ButtonLink href={`/w/${slug}/stock/items/new`} variant="gold"><Plus aria-hidden /> Add material</ButtonLink>
     </>

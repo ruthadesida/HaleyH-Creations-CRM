@@ -10,12 +10,12 @@ export const metadata: Metadata = { title: "New product" };
 
 async function NewProduct({ params }: PageProps<"/w/[slug]/stock/products/new">) {
   const { slug } = await params;
-  await pageWorkspace(slug, can.manage);
+  const { role } = await pageWorkspace(slug, can.countStock);
   return (
     <div className="mx-auto max-w-2xl">
       <BackLink href={`/w/${slug}/stock/products`}>Products</BackLink>
       <PageHeader title="New product" description="Each size, colour and length becomes its own variant with its own stock." />
-      <ProductForm action={createProduct.bind(null, slug)} />
+      <ProductForm action={createProduct.bind(null, slug)} canPrice={can.manage(role)} />
     </div>
   );
 }

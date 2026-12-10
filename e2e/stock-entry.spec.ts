@@ -1,0 +1,130 @@
+import { randomUUID } from "node:crypto";
+import { type Browser, expect, test } from "@playwright/test";
+import {
+  SKIP_REASON, type TestUser, addMember, admin, createBusiness, createUser, hasLocalSupabase, onHand, seedOpeningStock, seedPhase2, signIn,
+} from "./support/world";
+
+/**
+ * Owner requests of 2026-12-10, through the real screens:
+ *  - staff count opening stock item by item on the phone, any kind (cover when someone is off), cost optional,
+ *    then send the list; the owner approves it and it becomes stock;
+ *  - staff add a product without a selling price;
+ *  - the front office adds a photo and measurements to an order, and the production manager sees them on the job.
+ */
+test.skip(!hasLocalSupabase, SKIP_REASON);
+
+async function newUserPage(browser: Browser) {
+  const { baseURL, viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } = test.info().project.use;
+  const context = await browser.newContext({ baseURL, viewport, userAgent, deviceScaleFactor, isMobile, hasTouch });
+  return context.newPage();
+}
+
+// A 1×1 PNG.
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+
+test("staff count stock and add order photos; the owner approves; production sees the photos", async ({ page, browser }) => {
+  test.setTimeout(600_000);
+  let owner: TestUser, office: TestUser, pm: TestUser;
+  let business: { id: string; slug: string };
+  let orderId = "", jobId = "";
+  const yes = (p = page) => p.getByRole("alertdialog").getByRole("button", { name: "Yes, continue" }).click();
+
+  await test.step("set up a business with a product, a recipe and a confirmed made-to-order order", async () => {
+    [owner, office, pm] = await Promise.all([
+      createUser("own-se", "Ada Owner"), createUser("off-se", "Bisi Office"), createUser("pm-se", "Chidi Production"),
+    ]);
+    business = await createBusiness(owner, "Stock Entry Atelier");
+    await addMember(owner, business.id, office, "front_office");
+    await addMember(owner, business.id, pm, "production_manager");
+    await seedOpeningStock(owner, business.id); // sets the cutover date
+    const p2 = await seedPhase2(owner, business.id);
+    const c = owner.client;
+    const { data: product } = await c.from("products").insert({ business_id: business.id, name: "Silk kaftan", category: "clothing", base_price_minor: 6000000 }).select("id").single();
+    await c.from("product_variants").insert({ business_id: business.id, product_id: product!.id, size: "L", sku: "KAF-L" });
+    const { data: customer } = await c.from("customers").insert({ business_id: business.id, full_name: "Ife Bello", phone: "0803 555 0199" }).select("id").single();
+    const { data: order, error } = await c.rpc("create_order", {
+      p_business_id: business.id, p_customer_id: customer!.id, p_idempotency_key: randomUUID(),
+      p_items: [{ description: "Wrap dress, made to measure", variant_id: p2.variant, quantity: 1, unit_price_minor: 4500000, item_type: "made_to_order" }],
+    });
+    if (error || !order) throw new Error(`create_order failed: ${error?.message}`);
+    orderId = order as string;
+    const { error: cError } = await c.rpc("confirm_order", { p_order: orderId });
+    if (cError) throw new Error(`confirm_order failed: ${cError.message}`);
+    const { data: items } = await admin().from("order_items").select("id").eq("order_id", orderId);
+    const { data: job } = await admin().from("production_jobs").select("id").in("order_item_id", (items ?? []).map((i) => i.id)).single();
+    jobId = job!.id;
+  });
+
+  await test.step("the front office counts a product and a new material (no costs) and sends the list", async () => {
+    await signIn(page, office, `/w/${business.slug}/stock/opening/add`);
+    await expect(page.getByRole("heading", { level: 1, name: "Add opening stock" })).toBeVisible();
+
+    await page.getByLabel("Item", { exact: true }).fill("kaftan");
+    await page.getByRole("button", { name: /Silk kaftan/ }).click();
+    await page.getByLabel("How many").fill("3");
+    await page.getByRole("button", { name: "Add to my list" }).click();
+    await expect(page.getByText("Your list · 1 item")).toBeVisible();
+
+    await page.getByLabel("Item", { exact: true }).fill("White lining");
+    await page.getByRole("button", { name: /as a new material/ }).click();
+    await page.getByLabel("Counted in").selectOption("m");
+    await page.getByLabel("How many").fill("10");
+    await page.getByLabel("Where is it?").selectOption({ label: "Raw material store" });
+    await page.getByRole("button", { name: "Add to my list" }).click();
+    await expect(page.getByText("Your list · 2 items")).toBeVisible();
+    await expect(page.getByText("no cost").first()).toBeVisible();
+
+    await page.getByRole("button", { name: "Send for approval" }).click();
+    await yes();
+    await expect(page.getByText("Sent. An owner will check and approve it.")).toBeVisible();
+  });
+
+  await test.step("the front office adds a product without a price", async () => {
+    await page.goto(`/w/${business.slug}/stock/products/new`);
+    await expect(page.getByLabel("Selling price (₦)")).toHaveCount(0);
+    await page.getByLabel("Product name").fill("Beaded clutch");
+    await page.getByRole("button", { name: /^Create product/ }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Beaded clutch" })).toBeVisible();
+    await expect(page.getByText("No price").first()).toBeVisible();
+  });
+
+  await test.step("the owner approves the list and it becomes stock", async () => {
+    const ownerPage = await newUserPage(browser);
+    const { data: batch } = await admin().from("opening_batches").select("id")
+      .eq("business_id", business.id).eq("status", "draft").single();
+    await signIn(ownerPage, owner, `/w/${business.slug}/stock/opening/${batch!.id}`);
+    await expect(ownerPage.getByText("Bisi Office", { exact: false }).first()).toBeVisible();
+    await expect(ownerPage.getByRole("button", { name: "Send back to fix" })).toBeVisible();
+    await ownerPage.getByRole("button", { name: "Approve and post" }).click();
+    await yes(ownerPage);
+    await expect(ownerPage.getByText("Approved and posted.", { exact: false })).toBeVisible();
+    await expect.poll(() => onHand(business.id, "KAF-L", "Finished goods / showroom")).toBe(3);
+    const { data: lining } = await admin().from("stock_items").select("code, cost_missing").eq("business_id", business.id).eq("name", "White lining").single();
+    expect(lining?.cost_missing).toBe(true);
+    await expect.poll(() => onHand(business.id, lining!.code, "Raw material store")).toBe(10);
+    await ownerPage.context().close();
+  });
+
+  await test.step("the front office adds a photo and measurements to the order", async () => {
+    await page.goto(`/w/${business.slug}/orders/${orderId}`);
+    await page.locator('input[type="file"][accept="image/*"]').setInputFiles({ name: "dress.png", mimeType: "image/png", buffer: PNG });
+    await expect(page.getByRole("button", { name: "View photo" })).toBeVisible();
+    await page.getByRole("button", { name: "Add measurements" }).click();
+    await page.getByRole("dialog").getByLabel("Bust", { exact: true }).fill("36");
+    await page.getByRole("dialog").getByLabel("Waist", { exact: true }).fill("30.5");
+    await page.getByRole("button", { name: "Save measurements" }).click();
+    await expect(page.getByText("36 in")).toBeVisible();
+    await expect(page.getByText("30.5 in")).toBeVisible();
+  });
+
+  await test.step("the production manager sees them on the job, without the customer's details", async () => {
+    const pmPage = await newUserPage(browser);
+    await signIn(pmPage, pm, `/w/${business.slug}/production/${jobId}`);
+    await expect(pmPage.getByText(/^From order /)).toBeVisible();
+    await expect(pmPage.getByRole("button", { name: "View photo" })).toBeVisible();
+    await expect(pmPage.getByText("36 in")).toBeVisible();
+    await expect(pmPage.getByText("Ife Bello")).toHaveCount(0);
+    await expect(pmPage.getByRole("button", { name: "Add measurements" })).toHaveCount(0);
+    await pmPage.context().close();
+  });
+});

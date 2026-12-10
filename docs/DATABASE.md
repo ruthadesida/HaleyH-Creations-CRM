@@ -222,6 +222,14 @@ Tables (owners read; writes only through functions): `vat_returns`, `tax_payment
 
 `app.normalize_phone` turns a number written with both the country code and the trunk 0 (`+234-08031112222`, as Zoho exports it) into `+2348031112222`, like the other copies of that number; the migration rewrites the affected customers so the stored `phone_normalized` / `whatsapp_normalized` columns recompute. `src/lib/phone.ts` mirrors it.
 
+## Stock counting and order photos (migrations 0040–0044)
+
+- **0040** `opening_batches.status` adds `entering` (a list still being typed). `add_opening_entry(business, line)` appends to the caller's own entering list (created on the first line), validating it together with the lines already there; `remove_opening_entry(line_id)` and `submit_opening_batch(batch)` (→ `draft`) work only on the caller's own list; `opening_lines_with_cost(batch)` says which lines have a cost without revealing it. `discard_opening_batch` also lets the author discard their own list. `app.can_prepare_opening` (owner, production manager, front office) replaces the production-only check in `validate_opening_lines` / `save_opening_batch`. The front office reads its own lists.
+- **0044**: the other-open-list check runs on the item `validate_opening_lines` resolved (`app.opening_item_on_other_list`), so giving a catalogue code instead of an id can't bypass it; a before-insert trigger clears archive columns on new order photos.
+- **0043** (review fixes): "read stock movements by role" now `is_production or is_office` (unit_cost still not granted); `add_opening_entry` refuses a new item whose name matches a catalogue item or a new item on another open (`entering`/`draft`) list, and an item+location already on another open list; `return_opening_batch(batch)` (owners: draft → entering, refused if the author already has another list open); `opening_batch_problems(batch)` (validation messages of an unposted list, for production/owners or the author); `app.order_photo_archive_guard` trigger (archive stamps `archived_at = now()`, `archived_by = auth.uid()`; un-archiving refused); audit triggers on `order_photos`, `order_measurements` (own function, keyed by order_id), `products`, `product_variants`.
+- **0042** (owner decision): `app.can_count_kind` allows every staff role to count every kind; the front office reads all stock items (cost columns stay unselectable); any staff member may insert a product with `base_price_minor = 0` and variants with no price (policies "staff add unpriced products/variants"). Updates (prices) stay owner-only.
+- **0041** `order_photos` (path `<business>/<order>/<file>` checked; update only caption/archive columns; no delete) in the private `order-photos` bucket; `order_measurements` (one row per order, `unit`, `sizes` jsonb checked by `app.valid_measurements`: up to 40 numbers between 0 and 1000, `notes`, `updated_by/at` set by trigger). Office reads and writes; production reads only orders with a job (`app.production_sees_order`); `job_order_reference(job)` gives production the order id and number only.
+
 ## Role matrix (Spec 2)
 
 The enum values `manager` and `production` were renamed to `front_office` and `production_manager`; `sales` is retired (blocked by a constraint).
@@ -233,7 +241,7 @@ The enum values `manager` and `production` were renamed to `front_office` and `p
 | Refunds, void payments (corrections) | ✅ | ❌ | ❌ | ❌ |
 | Products and prices (edit) | ✅ | read | read | ❌ |
 | Materials, suppliers, makers, locations (edit) | ✅ | ❌ | ✅ | ❌ |
-| Stock levels | all | finished goods only | all | ❌ |
+| Stock levels | all | all (no costs) | all | ❌ |
 | Move stock (transfers) | ✅ | ❌ | ✅ | ❌ |
 | Request counts / write-offs | ✅ | ❌ | ✅ | ❌ |
 | Approve counts / write-offs, post opening stock, reverse documents | ✅ | ❌ | ❌ | ❌ |
