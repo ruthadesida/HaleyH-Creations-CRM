@@ -39,7 +39,7 @@ async function Job({ params }: PageProps<"/w/[slug]/production/[id]">) {
     supabase.from("stock_documents").select("id, number, doc_type, effective_date, reason").eq("business_id", business.id).eq("source_type", "production_job").eq("source_id", id).order("created_at"),
     canViewCosts(business.id, user.id, role),
     supabase.from("makers").select("id, name, is_external").eq("business_id", business.id).is("archived_at", null).order("name"),
-    supabase.from("stock_items").select("id, name, code, base_unit, purchase_unit").eq("business_id", business.id).neq("kind", "finished_good").is("archived_at", null).order("name"),
+    supabase.from("stock_items").select("id, name, code, kind, base_unit, purchase_unit").eq("business_id", business.id).neq("kind", "finished_good").is("archived_at", null).order("name"),
     supabase.from("units").select("code, name, dimension"),
     supabase.from("qc_checklists").select("items").eq("business_id", business.id).eq("category", job.products?.category ?? "other").maybeSingle(),
   ]);
@@ -152,7 +152,7 @@ async function Job({ params }: PageProps<"/w/[slug]/production/[id]">) {
               <StartStep n={2} done={rows.length > 0} title="Plan the materials"
                 detail={rows.length > 0 ? rows.map((r) => `${r.name} ${formatQty(r.planned, r.unit)}`).join(" · ") : "Nothing planned yet: add the fabric, lining, zips and so on."}>
                 <PlanSheet slug={slug} jobId={id} items={items ?? []} units={units ?? []}
-                  trigger={rows.length > 0 ? { label: "Add another material", variant: "secondary" } : { label: "Add a material" }} />
+                  trigger={rows.length > 0 ? { label: "Add more materials", variant: "secondary" } : { label: "Add materials" }} />
               </StartStep>
               <StartStep n={3} done={rows.length > 0 && rows.every((r) => r.need === 0)} title="Reserve and hand over"
                 detail="Reserve the materials so nobody else uses them, then tap Issue materials when the maker collects them." />

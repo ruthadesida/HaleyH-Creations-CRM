@@ -1,5 +1,6 @@
 "use client";
 
+import { Plus, X } from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Drawer } from "vaul";
@@ -9,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { PAYMENT_METHOD_LABEL } from "@/lib/labels";
 import { type UnitRow, unitOptions } from "@/lib/units";
-import { approveFee, assignMaker, issueMaterials, moveForMaker, recordMakerPayment, recordQc, returnMaterials, setJobCosts, setJobMaterial } from "../actions";
+import { approveFee, assignMaker, issueMaterials, moveForMaker, recordMakerPayment, recordQc, returnMaterials, setJobCosts, setJobMaterials } from "../actions";
 
 type Result = { ok: boolean; message: string };
 type MoveItem = { id: string; name: string; unit: string; suggested: number; hint?: string };
@@ -158,42 +159,83 @@ export function QcSheet({ slug, jobId, checklist, remaining, locations, defaultL
   );
 }
 
+type PlanItem = { id: string; name: string; code: string; kind?: string; base_unit: string; purchase_unit: string | null };
+type PlanRow = { key: number; item: string; qty: string; unit: string };
+
+/** Pick one or more materials from stock for this job, each with how much the whole job needs. */
 export function PlanSheet({ slug, jobId, items, units, trigger }: {
-  slug: string; jobId: string; trigger?: Trigger; items: { id: string; name: string; code: string; base_unit: string; purchase_unit: string | null }[]; units: UnitRow[];
+  slug: string; jobId: string; trigger?: Trigger; items: PlanItem[]; units: UnitRow[];
 }) {
   const [open, setOpen] = useState(false);
-  const [item, setItem] = useState("");
+  const [rows, setRows] = useState<PlanRow[]>([{ key: 0, item: "", qty: "", unit: "" }]);
+  const [next, setNext] = useState(1);
   const [pending, start] = useTransition();
-  const opts = unitOptions(items.find((i) => i.id === item), units);
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const raw = items.filter((i) => i.kind !== "packaging");
+  const packaging = items.filter((i) => i.kind === "packaging");
+  const update = (key: number, patch: Partial<PlanRow>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+  const reset = () => { setRows([{ key: 0, item: "", qty: "", unit: "" }]); setNext(1); };
+  const filled = rows.filter((r) => r.item);
+  const option = (i: PlanItem) => <option key={i.id} value={i.id}>{i.name} ({i.code})</option>;
+
   return (
-    <Drawer.Root open={open} onOpenChange={setOpen}>
+    <Drawer.Root open={open} onOpenChange={(o) => { setOpen(o); if (!o) reset(); }}>
       <Drawer.Trigger asChild>{trigger
         ? <Button variant={trigger.variant ?? "primary"}>{trigger.label}</Button>
-        : <Button variant="ghost" size="sm">Plan a material</Button>}</Drawer.Trigger>
-      <Sheet title="Plan a material">
+        : <Button variant="ghost" size="sm">Plan materials</Button>}</Drawer.Trigger>
+      <Sheet title="Add materials">
         <form className="flex flex-col gap-4" noValidate onSubmit={(e) => {
           e.preventDefault();
-          const fd = new FormData(e.currentTarget);
           start(async () => {
-            const r = await setJobMaterial(slug, jobId, { item, qty: String(fd.get("qty") ?? ""), unit: String(fd.get("unit") ?? "") });
+            const r = await setJobMaterials(slug, jobId, filled.map((x) => ({ item: x.item, qty: x.qty, unit: x.unit || (byId.get(x.item)?.base_unit ?? "") })));
             (r.ok ? toast.success : toast.error)(r.message);
-            if (r.ok) setOpen(false);
+            if (r.ok) { setOpen(false); reset(); }
           });
         }}>
-          <Field label="Material" htmlFor="plan-item">
-            <Select id="plan-item" value={item} onChange={(e) => setItem(e.target.value)}>
-              <option value="">Choose a material</option>
-              {items.map((i) => <option key={i.id} value={i.id}>{i.name} ({i.code})</option>)}
-            </Select>
-          </Field>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Total for the job" htmlFor="plan-qty"><Input id="plan-qty" name="qty" inputMode="decimal" /></Field>
-            <Field label="Unit" htmlFor="plan-unit">
-              <Select id="plan-unit" name="unit" disabled={!item}>{opts.map((u) => <option key={u} value={u}>{u}</option>)}</Select>
-            </Field>
-          </div>
-          <Button type="submit" size="lg" block disabled={pending || !item}>{pending ? "Saving…" : "Save plan"}</Button>
-          <p className="text-sm text-muted">Sets the planned total for this material on this job. Type 0 to drop it from the plan.</p>
+          <p className="text-sm text-muted">Pick each material this job needs from your stock, with the total for the whole job (for example lining, zip, underlay, thread).</p>
+          <ol className="flex flex-col gap-3">
+            {rows.map((r, n) => {
+              const opts = unitOptions(byId.get(r.item), units);
+              return (
+                <li key={r.key} className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-line p-3" aria-label={`Material ${n + 1}`}>
+                  <div className="flex items-end gap-2">
+                    <Field label={`Material ${n + 1}`} htmlFor={`plan-item-${r.key}`} className="min-w-0 flex-1">
+                      <Select id={`plan-item-${r.key}`} value={r.item} onChange={(e) => update(r.key, { item: e.target.value, unit: "" })}>
+                        <option value="">Choose a material</option>
+                        {packaging.length > 0 ? (
+                          <>
+                            <optgroup label="Materials">{raw.map(option)}</optgroup>
+                            <optgroup label="Packaging">{packaging.map(option)}</optgroup>
+                          </>
+                        ) : raw.map(option)}
+                      </Select>
+                    </Field>
+                    {rows.length > 1 && (
+                      <Button variant="ghost" size="icon" aria-label={`Remove material ${n + 1}`}
+                        onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}><X aria-hidden /></Button>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <Field label="Total for the job" htmlFor={`plan-qty-${r.key}`}>
+                      <Input id={`plan-qty-${r.key}`} inputMode="decimal" value={r.qty} onChange={(e) => update(r.key, { qty: e.target.value })} />
+                    </Field>
+                    <Field label="Unit" htmlFor={`plan-unit-${r.key}`}>
+                      <Select id={`plan-unit-${r.key}`} disabled={!r.item} value={r.unit || opts[0] || ""} onChange={(e) => update(r.key, { unit: e.target.value })}>
+                        {opts.map((u) => <option key={u} value={u}>{u}</option>)}
+                      </Select>
+                    </Field>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+          <Button variant="secondary" onClick={() => { setRows((rs) => [...rs, { key: next, item: "", qty: "", unit: "" }]); setNext((k) => k + 1); }}>
+            <Plus aria-hidden /> Add another material
+          </Button>
+          <Button type="submit" size="lg" block disabled={pending || filled.length === 0}>
+            {pending ? "Saving…" : filled.length > 1 ? `Save ${filled.length} materials` : "Save material"}
+          </Button>
+          <p className="text-sm text-muted">A material already on the job gets the new total. Type 0 to drop it from the plan.</p>
         </form>
       </Sheet>
     </Drawer.Root>

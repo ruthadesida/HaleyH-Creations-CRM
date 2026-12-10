@@ -68,7 +68,7 @@ Legend: ✅ works and tested · 🧪 built, verification pending · 🚧 in prog
 | Feature | Status | Notes |
 |---|---|---|
 | Recipes (BOMs) with versions, wastage, per-variant lines, one-off specs | ✅ | Jobs copy the recipe used |
-| Production jobs, maker assignment, due dates | ✅ | Production manager's home screen; **New from orders** list with Pick up, and a 3-step start card on the job |
+| Production jobs, maker assignment, due dates | ✅ | Production manager's home screen; **New from orders** list with Pick up, and a 3-step start card on the job; several materials picked from stock at once |
 | Reserve materials with shortage list, link to raise a purchase request | ✅ | Spec 2 test C |
 | Issue to job (consumed once, value into WIP), return unused | ✅ | Spec 2 tests C, D, F |
 | External makers: materials held by the maker stay business stock | ✅ | Spec 2 test L |

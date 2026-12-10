@@ -159,8 +159,26 @@ test("staff count stock and add order photos; the owner approves; production see
     await pmPage.getByRole("dialog").getByLabel("Maker").selectOption({ label: "Tunde Tailor" });
     await pmPage.getByRole("dialog").getByRole("button", { name: "Save" }).click();
     await expect(pmPage.getByRole("button", { name: "Change maker", exact: true })).toBeVisible();
-    // The recipe's materials came with the job; more can be added.
-    await expect(pmPage.getByRole("button", { name: "Add another material", exact: true })).toBeVisible();
+    // Step 2: the recipe's materials came with the job; add more, several at once, from stock.
+    await pmPage.getByRole("button", { name: "Add more materials", exact: true }).click();
+    const sheet = pmPage.getByRole("dialog");
+    const pick = async (n: number, name: string, qty: string) => {
+      const select = sheet.getByLabel(`Material ${n}`, { exact: true });
+      const value = await select.locator("option", { hasText: name }).getAttribute("value");
+      await select.selectOption(value!);
+      await sheet.getByLabel("Total for the job").nth(n - 1).fill(qty);
+    };
+    await pick(1, "White lining", "2");
+    await sheet.getByRole("button", { name: "Add another material" }).click();
+    // Finished goods are not offered as materials.
+    await expect(sheet.getByLabel("Material 2", { exact: true }).locator("option", { hasText: "Silk kaftan" })).toHaveCount(0);
+    const zip = await sheet.getByLabel("Material 2", { exact: true }).locator("option", { hasText: "ZIP-20" }).getAttribute("value");
+    await sheet.getByLabel("Material 2", { exact: true }).selectOption(zip!);
+    await sheet.getByLabel("Total for the job").nth(1).fill("2");
+    await sheet.getByRole("button", { name: "Save 2 materials" }).click();
+    await expect(pmPage.locator("[data-sonner-toast]").first()).toContainText("2 materials planned");
+    await expect(pmPage.getByRole("listitem").filter({ hasText: "White lining" }).filter({ hasText: "Planned 2 m" })).toBeVisible();
+    await expect(pmPage.getByRole("listitem").filter({ hasText: "Metal zip 20 cm" }).filter({ hasText: "Planned 2 pc" })).toBeVisible();
     await pmPage.goto(`/w/${business.slug}/production`);
     await expect(pmPage.getByRole("heading", { name: /New from orders/ })).toHaveCount(0);
     await pmPage.context().close();

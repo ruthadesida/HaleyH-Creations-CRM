@@ -148,6 +148,30 @@ export async function setJobMaterial(slug: string, id: string, input: z.input<ty
   return { ok: true, message: "Planned materials updated." };
 }
 
+const planManySchema = z.array(planSchema).min(1, "Choose at least one material.").max(30, "Add up to 30 materials at a time.");
+
+/** Several materials at once. Each line sets that material's planned total; a line that fails is reported by name. */
+export async function setJobMaterials(slug: string, id: string, input: z.input<typeof planManySchema>): Promise<Result> {
+  await authorize(slug, can.production);
+  if (Array.isArray(input) && input.some((l) => !String(l?.qty ?? "").trim())) return { ok: false, message: "Enter the total for each material you chose." };
+  const parsed = planManySchema.safeParse(input);
+  if (!parsed.success || !uuid.safeParse(id).success) return { ok: false, message: parsed.error?.issues[0]?.message ?? "Check the form." };
+  if (new Set(parsed.data.map((l) => l.item)).size !== parsed.data.length) return { ok: false, message: "Each material can be listed only once." };
+  const supabase = await createClient();
+  const { data: names } = await supabase.from("stock_items").select("id, name").in("id", parsed.data.map((l) => l.item));
+  const nameOf = new Map((names ?? []).map((n) => [n.id, n.name]));
+  let saved = 0;
+  const failed: string[] = [];
+  for (const l of parsed.data) {
+    const { error } = await supabase.rpc("set_job_material", { p_job: id, p_item: l.item, p_qty: l.qty, p_unit: l.unit });
+    if (error) failed.push(`${nameOf.get(l.item) ?? "A material"}: ${friendlyDbError(error)}`);
+    else saved++;
+  }
+  if (saved) refresh();
+  if (failed.length) return { ok: false, message: (saved ? `Saved ${saved}. Not saved: ` : "") + failed.join(" ") };
+  return { ok: true, message: saved === 1 ? "Material planned." : `${saved} materials planned.` };
+}
+
 const moveSchema = z.object({
   location: uuid,
   to: z.string().optional(),
