@@ -49,9 +49,9 @@ async function Jobs({ params, searchParams }: PageProps<"/w/[slug]/production">)
                 <li key={j.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-line px-4 py-3 last:border-b-0 sm:px-5">
                   <span className="min-w-0">
                     <span className="flex min-w-0 items-baseline gap-1 font-medium"><span className="shrink-0 tabular">{j.number}</span><span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">· {Number(j.planned_qty)} × {j.stock_items?.name ?? "Item"}</span></span>
-                    <span className="block truncate text-sm text-muted">
+                    {j.due_date && j.due_date < today && <Chip tone="danger" className="my-1">Overdue</Chip>}
+                    <span className="block text-sm text-muted [overflow-wrap:anywhere]">
                       {j.notes ?? "For an order"}{j.due_date && ` · due ${formatDate(j.due_date)}`}
-                      {j.due_date && j.due_date < today && <Chip tone="danger" className="ml-2 align-middle">Overdue</Chip>}
                     </span>
                   </span>
                   <ButtonLink href={`${base}/${j.id}`} variant="gold" size="sm">Pick up</ButtonLink>

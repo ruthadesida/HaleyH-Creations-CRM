@@ -158,8 +158,9 @@ test("staff count stock and add order photos; the owner approves; production see
     await pmPage.getByRole("button", { name: "Choose a maker" }).click();
     await pmPage.getByRole("dialog").getByLabel("Maker").selectOption({ label: "Tunde Tailor" });
     await pmPage.getByRole("dialog").getByRole("button", { name: "Save" }).click();
-    await expect(pmPage.getByRole("button", { name: "Change maker" })).toBeVisible();
-    await expect(pmPage.getByRole("button", { name: "Add a material" })).toBeVisible();
+    await expect(pmPage.getByRole("button", { name: "Change maker", exact: true })).toBeVisible();
+    // The recipe's materials came with the job; more can be added.
+    await expect(pmPage.getByRole("button", { name: "Add another material", exact: true })).toBeVisible();
     await pmPage.goto(`/w/${business.slug}/production`);
     await expect(pmPage.getByRole("heading", { name: /New from orders/ })).toHaveCount(0);
     await pmPage.context().close();
