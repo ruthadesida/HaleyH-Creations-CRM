@@ -108,7 +108,9 @@ test("staff count stock and add order photos; the owner approves; production see
   await test.step("the front office adds a photo and measurements to the order", async () => {
     await page.goto(`/w/${business.slug}/orders/${orderId}`);
     await page.locator('input[type="file"][accept="image/*"]').setInputFiles({ name: "dress.png", mimeType: "image/png", buffer: PNG });
-    await expect(page.getByRole("button", { name: "View photo" })).toBeVisible();
+    // The toast says whether the upload worked (and why not, if it didn't).
+    await expect(page.locator("[data-sonner-toast]").first()).toContainText("Photo added", { timeout: 20_000 });
+    await expect(page.getByRole("button", { name: "View photo" })).toBeVisible({ timeout: 15_000 });
     await page.getByRole("button", { name: "Add measurements" }).click();
     await page.getByRole("dialog").getByLabel("Bust", { exact: true }).fill("36");
     await page.getByRole("dialog").getByLabel("Waist", { exact: true }).fill("30.5");
