@@ -33,10 +33,12 @@ export function OrderMedia({ slug, orderId, photos, measurements, prefill, edita
   const [viewing, setViewing] = useState<OrderPhoto | null>(null);
   const src = (id: string) => `/w/${slug}/order-photos/${id}`;
 
-  async function addPhotos(files: FileList | null) {
+  function addPhotos(files: FileList | null) {
     const list = Array.from(files ?? []).slice(0, 10);
     if (!list.length) return;
     setUploading(list.length);
+    // Inside a transition, like every other action, so the page refresh after each upload completes.
+    start(async () => {
     let added = 0;
     for (const f of list) {
       try {
@@ -54,6 +56,7 @@ export function OrderMedia({ slug, orderId, photos, measurements, prefill, edita
       }
     }
     if (added) toast.success(added === 1 ? "Photo added." : `${added} photos added.`);
+    });
   }
 
   const filled = measurements ? MEASUREMENT_FIELDS.filter((f) => measurements.sizes[f.key] !== undefined) : [];
@@ -94,7 +97,7 @@ export function OrderMedia({ slug, orderId, photos, measurements, prefill, edita
             <label className={`inline-flex h-12 cursor-pointer items-center justify-center gap-2 self-start rounded-[var(--radius-card)] border border-line px-4 font-medium transition-transform duration-150 active:scale-[0.97] ${uploading ? "opacity-60" : ""}`}>
               <Camera aria-hidden className="size-5" /> {uploading ? `Uploading ${uploading}…` : "Add photos"}
               <input type="file" accept="image/*" multiple className="sr-only" disabled={uploading > 0}
-                onChange={(e) => { void addPhotos(e.target.files); e.target.value = ""; }} />
+                onChange={(e) => { addPhotos(e.target.files); e.target.value = ""; }} />
             </label>
           )}
         </div>

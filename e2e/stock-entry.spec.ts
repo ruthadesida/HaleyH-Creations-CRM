@@ -111,6 +111,10 @@ test("staff count stock and add order photos; the owner approves; production see
     page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
     page.on("console", (m) => { if (m.type() === "error") errors.push(`console: ${m.text()}`); });
     page.on("response", (r) => { if (r.status() >= 400) errors.push(`HTTP ${r.status()} ${r.request().method()} ${r.url()}`); });
+    const posts: string[] = [];
+    page.on("request", (r) => { if (r.method() === "POST") posts.push(`sent ${r.url()}`); });
+    page.on("requestfinished", (r) => { if (r.method() === "POST") posts.push("finished"); });
+    page.on("requestfailed", (r) => { if (r.method() === "POST") posts.push(`failed ${r.failure()?.errorText}`); });
     await page.goto(`/w/${business.slug}/orders/${orderId}`);
     await page.locator('input[type="file"][accept="image/*"]').setInputFiles({ name: "dress.png", mimeType: "image/png", buffer: PNG });
     // The toast says whether the upload worked (and why not, if it didn't).
@@ -118,7 +122,8 @@ test("staff count stock and add order photos; the owner approves; production see
       await expect(page.locator("[data-sonner-toast]").first()).toContainText("Photo added", { timeout: 20_000 });
     } catch (e) {
       const toasts = await page.locator("[data-sonner-toast]").allTextContents();
-      throw new Error(`Photo upload didn't confirm. Toasts: ${JSON.stringify(toasts)}. Browser: ${errors.join(" | ") || "none"}`, { cause: e });
+      const label = await page.locator("label", { has: page.locator('input[type="file"]') }).textContent();
+      throw new Error(`Photo upload didn't confirm. Toasts: ${JSON.stringify(toasts)}. Button: ${label}. POSTs: ${posts.join(", ") || "none"}. Browser: ${errors.join(" | ") || "none"}`, { cause: e });
     }
     await expect(page.getByRole("button", { name: "View photo" })).toBeVisible({ timeout: 15_000 });
     await page.getByRole("button", { name: "Add measurements" }).click();
