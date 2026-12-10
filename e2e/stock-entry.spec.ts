@@ -116,6 +116,17 @@ test("staff count stock and add order photos; the owner approves; production see
     page.on("requestfinished", (r) => { if (r.method() === "POST") posts.push("finished"); });
     page.on("requestfailed", (r) => { if (r.method() === "POST") posts.push(`failed ${r.failure()?.errorText}`); });
     await page.goto(`/w/${business.slug}/orders/${orderId}`);
+    // Measurements first: the sheet only opens once the page is interactive (a file picked before then is lost).
+    await expect(async () => {
+      await page.getByRole("button", { name: "Add measurements" }).click();
+      await expect(page.getByRole("dialog")).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 30_000 });
+    await page.getByRole("dialog").getByLabel("Bust", { exact: true }).fill("36");
+    await page.getByRole("dialog").getByLabel("Waist", { exact: true }).fill("30.5");
+    await page.getByRole("button", { name: "Save measurements" }).click();
+    await expect(page.getByText("36 in")).toBeVisible();
+    await expect(page.getByText("30.5 in")).toBeVisible();
+
     await page.locator('input[type="file"][accept="image/*"]').setInputFiles({ name: "dress.png", mimeType: "image/png", buffer: PNG });
     // The toast says whether the upload worked (and why not, if it didn't).
     try {
@@ -126,12 +137,6 @@ test("staff count stock and add order photos; the owner approves; production see
       throw new Error(`Photo upload didn't confirm. Toasts: ${JSON.stringify(toasts)}. Button: ${label}. POSTs: ${posts.join(", ") || "none"}. Browser: ${errors.join(" | ") || "none"}`, { cause: e });
     }
     await expect(page.getByRole("button", { name: "View photo" })).toBeVisible({ timeout: 15_000 });
-    await page.getByRole("button", { name: "Add measurements" }).click();
-    await page.getByRole("dialog").getByLabel("Bust", { exact: true }).fill("36");
-    await page.getByRole("dialog").getByLabel("Waist", { exact: true }).fill("30.5");
-    await page.getByRole("button", { name: "Save measurements" }).click();
-    await expect(page.getByText("36 in")).toBeVisible();
-    await expect(page.getByText("30.5 in")).toBeVisible();
   });
 
   await test.step("the production manager sees them on the job, without the customer's details", async () => {
