@@ -187,7 +187,7 @@ export function PlanSheet({ slug, jobId, items, units, trigger }: {
         <form className="flex flex-col gap-4" noValidate onSubmit={(e) => {
           e.preventDefault();
           start(async () => {
-            const r = await setJobMaterials(slug, jobId, filled.map((x) => ({ item: x.item, qty: x.qty, unit: x.unit || (byId.get(x.item)?.base_unit ?? "") })));
+            const r = await setJobMaterials(slug, jobId, filled.map((x) => ({ item: x.item, qty: x.qty, unit: x.unit || unitOptions(byId.get(x.item), units)[0] || "" })));
             (r.ok ? toast.success : toast.error)(r.message);
             if (r.ok) { setOpen(false); reset(); }
           });
