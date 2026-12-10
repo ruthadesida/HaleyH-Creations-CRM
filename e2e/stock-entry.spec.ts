@@ -41,6 +41,7 @@ test("staff count stock and add order photos; the owner approves; production see
     const c = owner.client;
     const { data: product } = await c.from("products").insert({ business_id: business.id, name: "Silk kaftan", category: "clothing", base_price_minor: 6000000 }).select("id").single();
     await c.from("product_variants").insert({ business_id: business.id, product_id: product!.id, size: "L", sku: "KAF-L" });
+    await c.from("makers").insert({ business_id: business.id, name: "Tunde Tailor", trade: "tailor" });
     const { data: customer } = await c.from("customers").insert({ business_id: business.id, full_name: "Ife Bello", phone: "0803 555 0199" }).select("id").single();
     const { data: order, error } = await c.rpc("create_order", {
       p_business_id: business.id, p_customer_id: customer!.id, p_idempotency_key: randomUUID(),
@@ -141,12 +142,26 @@ test("staff count stock and add order photos; the owner approves; production see
 
   await test.step("the production manager sees them on the job, without the customer's details", async () => {
     const pmPage = await newUserPage(browser);
-    await signIn(pmPage, pm, `/w/${business.slug}/production/${jobId}`);
+    // The job waits under "New from orders" until someone picks it up.
+    await signIn(pmPage, pm, `/w/${business.slug}/production`);
+    await expect(pmPage.getByRole("heading", { name: "New from orders · 1" })).toBeVisible();
+    await pmPage.getByRole("link", { name: "Pick up" }).click();
+    await expect(pmPage).toHaveURL(new RegExp(`/production/${jobId}$`));
+    await expect(pmPage.getByRole("heading", { name: "Get this job started" })).toBeVisible();
     await expect(pmPage.getByText(/^From order /)).toBeVisible();
     await expect(pmPage.getByRole("button", { name: "View photo" })).toBeVisible();
     await expect(pmPage.getByText("36 in")).toBeVisible();
     await expect(pmPage.getByText("Ife Bello")).toHaveCount(0);
     await expect(pmPage.getByRole("button", { name: "Add measurements" })).toHaveCount(0);
+
+    // Step 1: choose the tailor.
+    await pmPage.getByRole("button", { name: "Choose a maker" }).click();
+    await pmPage.getByRole("dialog").getByLabel("Maker").selectOption({ label: "Tunde Tailor" });
+    await pmPage.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+    await expect(pmPage.getByRole("button", { name: "Change maker" })).toBeVisible();
+    await expect(pmPage.getByRole("button", { name: "Add a material" })).toBeVisible();
+    await pmPage.goto(`/w/${business.slug}/production`);
+    await expect(pmPage.getByRole("heading", { name: /New from orders/ })).toHaveCount(0);
     await pmPage.context().close();
   });
 });

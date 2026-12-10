@@ -1,7 +1,8 @@
+import { Check } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
+import { type ReactNode, Suspense } from "react";
 import { ActionButton } from "@/components/action-button";
 import { BackLink } from "@/components/back-link";
 import { ReasonButton } from "@/components/reason-button";
@@ -137,6 +138,28 @@ async function Job({ params }: PageProps<"/w/[slug]/production/[id]">) {
           </div>
         )}
       </header>
+
+      {open && job.status !== "in_qc" && (job.status === "planned" || !job.maker_id || rows.length === 0) && (
+        <section aria-labelledby="start-title" className="mb-6">
+          <h2 id="start-title" className="mb-3 font-display text-xl font-medium">Get this job started</h2>
+          <Card>
+            <ol>
+              <StartStep n={1} done={Boolean(job.maker_id)} title="Choose who makes it"
+                detail={job.makers?.name ? `${job.makers.name}${external ? " (external)" : ""}${job.due_date ? ` · due ${formatDate(job.due_date)}` : ""}` : "No tailor, bag maker or shoemaker yet."}>
+                <AssignSheet slug={slug} jobId={id} makers={makers ?? []} maker={job.maker_id ?? ""} due={job.due_date ?? ""}
+                  trigger={job.maker_id ? { label: "Change maker", variant: "secondary" } : { label: "Choose a maker" }} />
+              </StartStep>
+              <StartStep n={2} done={rows.length > 0} title="Plan the materials"
+                detail={rows.length > 0 ? rows.map((r) => `${r.name} ${formatQty(r.planned, r.unit)}`).join(" · ") : "Nothing planned yet: add the fabric, lining, zips and so on."}>
+                <PlanSheet slug={slug} jobId={id} items={items ?? []} units={units ?? []}
+                  trigger={rows.length > 0 ? { label: "Add another material", variant: "secondary" } : { label: "Add a material" }} />
+              </StartStep>
+              <StartStep n={3} done={rows.length > 0 && rows.every((r) => r.need === 0)} title="Reserve and hand over"
+                detail="Reserve the materials so nobody else uses them, then tap Issue materials when the maker collects them." />
+            </ol>
+          </Card>
+        </section>
+      )}
 
       {shortages.length > 0 && open && (
         <div role="status" className="mb-6 rounded-[var(--radius-card)] border border-warn/30 bg-warn-soft p-4">
@@ -285,6 +308,23 @@ async function Job({ params }: PageProps<"/w/[slug]/production/[id]">) {
         </div>
       </div>
     </>
+  );
+}
+
+function StartStep({ n, done, title, detail, children }: { n: number; done: boolean; title: string; detail: string; children?: ReactNode }) {
+  return (
+    <li className="flex flex-col gap-3 border-b border-line px-4 py-4 last:border-b-0 sm:flex-row sm:items-center sm:px-5">
+      <span className="flex min-w-0 flex-1 items-start gap-3">
+        <span aria-hidden className={`mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-medium ${done ? "bg-ink text-ivory" : "border border-line text-muted"}`}>
+          {done ? <Check className="size-4" /> : n}
+        </span>
+        <span className="min-w-0">
+          <span className="block font-medium">{title}<span className="sr-only">{done ? " (done)" : " (to do)"}</span></span>
+          <span className="block text-sm text-muted [overflow-wrap:anywhere]">{detail}</span>
+        </span>
+      </span>
+      {children && <span className="shrink-0 pl-10 sm:pl-0">{children}</span>}
+    </li>
   );
 }
 

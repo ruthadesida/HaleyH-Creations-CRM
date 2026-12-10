@@ -14,6 +14,8 @@ import { approveFee, assignMaker, issueMaterials, moveForMaker, recordMakerPayme
 type Result = { ok: boolean; message: string };
 type MoveItem = { id: string; name: string; unit: string; suggested: number; hint?: string };
 type Loc = { id: string; name: string };
+/** How a sheet's opening button looks: a small link by default, or a full button where it is the next step. */
+type Trigger = { label: string; variant?: "primary" | "secondary" | "gold" | "ghost" };
 
 /** Sheet with one quantity per material, a location and a date. Used for issue, return and maker transfers. */
 export function MoveSheet({ slug, jobId, kind, items, locations, defaultLocation, today, label }: {
@@ -156,8 +158,8 @@ export function QcSheet({ slug, jobId, checklist, remaining, locations, defaultL
   );
 }
 
-export function PlanSheet({ slug, jobId, items, units }: {
-  slug: string; jobId: string; items: { id: string; name: string; code: string; base_unit: string; purchase_unit: string | null }[]; units: UnitRow[];
+export function PlanSheet({ slug, jobId, items, units, trigger }: {
+  slug: string; jobId: string; trigger?: Trigger; items: { id: string; name: string; code: string; base_unit: string; purchase_unit: string | null }[]; units: UnitRow[];
 }) {
   const [open, setOpen] = useState(false);
   const [item, setItem] = useState("");
@@ -165,7 +167,9 @@ export function PlanSheet({ slug, jobId, items, units }: {
   const opts = unitOptions(items.find((i) => i.id === item), units);
   return (
     <Drawer.Root open={open} onOpenChange={setOpen}>
-      <Drawer.Trigger asChild><Button variant="ghost" size="sm">Plan a material</Button></Drawer.Trigger>
+      <Drawer.Trigger asChild>{trigger
+        ? <Button variant={trigger.variant ?? "primary"}>{trigger.label}</Button>
+        : <Button variant="ghost" size="sm">Plan a material</Button>}</Drawer.Trigger>
       <Sheet title="Plan a material">
         <form className="flex flex-col gap-4" noValidate onSubmit={(e) => {
           e.preventDefault();
@@ -196,14 +200,16 @@ export function PlanSheet({ slug, jobId, items, units }: {
   );
 }
 
-export function AssignSheet({ slug, jobId, makers, maker, due }: {
-  slug: string; jobId: string; makers: { id: string; name: string; is_external: boolean }[]; maker: string; due: string;
+export function AssignSheet({ slug, jobId, makers, maker, due, trigger }: {
+  slug: string; jobId: string; trigger?: Trigger; makers: { id: string; name: string; is_external: boolean }[]; maker: string; due: string;
 }) {
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
   return (
     <Drawer.Root open={open} onOpenChange={setOpen}>
-      <Drawer.Trigger asChild><Button variant="ghost" size="sm">Change maker or due date</Button></Drawer.Trigger>
+      <Drawer.Trigger asChild>{trigger
+        ? <Button variant={trigger.variant ?? "primary"}>{trigger.label}</Button>
+        : <Button variant="ghost" size="sm">Change maker or due date</Button>}</Drawer.Trigger>
       <Sheet title="Maker and due date">
         <form className="flex flex-col gap-4" noValidate onSubmit={(e) => {
           e.preventDefault();
