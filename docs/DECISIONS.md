@@ -2,6 +2,10 @@
 
 Newest first. Each entry: what was decided, and why.
 
+## 2026-12-10
+
+- **Every made-to-order item goes to production, catalogue product or not.** Most made-to-measure pieces are typed in, not picked from the catalogue. Each gets a one-off finished-goods record tied to its order line, so QC, costing, reservation and dispatch follow the same ledger path as catalogue products instead of a separate untracked one. Why: the order HC-00002 never reached the production manager.
+
 ## 2026-11-13
 
 - **The app keeps the books.** Owner decision: full bookkeeping from source documents to annual accounts, under IFRS for SMEs, replacing "don't build a replacement accounting system". Why: the business wants one system; the app already holds every sale, payment, purchase and stock movement, so the books can be posted automatically instead of re-keyed into Zoho.

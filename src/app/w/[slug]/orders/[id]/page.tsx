@@ -34,7 +34,7 @@ async function Order({ params }: PageProps<"/w/[slug]/orders/[id]">) {
     .select("*, customers(id, full_name, phone, whatsapp, bust, waist, hip, measurement_unit)").eq("id", id).eq("business_id", business.id).maybeSingle();
   if (!o) notFound();
   const { data: items } = await supabase.from("order_items")
-    .select("id, description, size, colour, quantity, unit_price_minor, item_type, variant_id, dispatched_quantity").eq("order_id", id).order("created_at");
+    .select("id, description, size, colour, quantity, unit_price_minor, item_type, variant_id, dispatched_quantity").eq("order_id", id).order("created_at").order("id");
   const ids = (items ?? []).map((i) => i.id);
   const [{ data: payments }, { data: reservations }, { data: jobs }, { data: dispatches }, { data: returns }, locations] = await Promise.all([
     supabase.from("payments").select("id, kind, amount_minor, paid_on, method, reference, notes, voided_at, void_reason").eq("order_id", id).order("paid_on", { ascending: false }),
@@ -162,7 +162,7 @@ async function Order({ params }: PageProps<"/w/[slug]/orders/[id]">) {
                       </span>
                       <span className="text-sm text-muted">
                         {i.item_type === "made_to_order" ? "Made to order" : "Ready-made"}
-                        {!i.variant_id && (i.item_type === "made_to_order" ? <span className="text-warn"> · not linked to a product, so it wasn&rsquo;t sent to production</span> : " · not stock-tracked")}
+                        {!i.variant_id && (i.item_type === "made_to_order" ? " · custom piece" : " · not stock-tracked")}
                         {confirmed && reserved > 0 && ` · ${reserved} reserved`}
                         {i.dispatched_quantity > 0 && ` · ${i.dispatched_quantity} dispatched`}
                         {returned > 0 && ` · ${returned} returned`}

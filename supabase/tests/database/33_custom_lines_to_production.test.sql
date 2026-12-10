@@ -5,7 +5,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 \ir ../shared/fixtures.psql
 
-select plan(15);
+select plan(18);
 
 grant usage on schema tests to authenticated;
 create or replace function tests.loc(p_name text) returns uuid language sql stable security definer as $$
@@ -47,7 +47,7 @@ select results_eq($$ select fulfilment_stage::text from public.orders where id =
 select is(public.confirm_order((select id from t where k = 'o')), 0, 'Confirming twice makes no second job');
 reset role;
 
-select results_eq($$ select s.kind, s.name, s.variant_id is null, s.code = o.order_number || '-1'
+select results_eq($$ select s.kind, s.name, s.variant_id is null, s.code in (o.order_number || '-1', o.order_number || '-2')
     from public.stock_items s join public.order_items i on i.id = s.order_item_id join public.orders o on o.id = i.order_id
     where o.id = (select id from t where k = 'o') $$,
   $$ values ('finished_good'::text, 'Wrap dress, made to measure · 12 Emerald'::text, true, true) $$,
@@ -82,6 +82,27 @@ reset role;
 select is(tests.piece_on_hand((select id from t where k = 'o')), 0::numeric, 'Dispatch takes the dress out of stock');
 select results_eq($$ select fulfilment_stage::text from public.orders where id = (select id from t where k = 'o') $$,
   array['dispatched'], 'and the order is dispatched');
+
+-- Made outside the job (the job was cancelled): the order can still go out, with nothing taken from stock.
+select tests.login('a0000000-0000-0000-0000-000000000002');
+insert into t select 'o2', public.create_order('aaaaaaaa-0000-0000-0000-000000000000', 'cccccccc-0000-0000-0000-00000000000a',
+  jsonb_build_array(jsonb_build_object('description', 'Agbada', 'quantity', 1, 'unit_price_minor', 4000000, 'item_type', 'made_to_order')),
+  gen_random_uuid());
+select public.confirm_order((select id from t where k = 'o2'));
+reset role;
+select tests.login('a0000000-0000-0000-0000-000000000003');
+select lives_ok($$ select public.cancel_production_job((select j.id from public.production_jobs j join public.order_items i on i.id = j.order_item_id
+    where i.order_id = (select id from t where k = 'o2')), 'Tailor made it at home') $$, 'The production manager cancels the job');
+reset role;
+insert into public.payments (business_id, order_id, amount_minor, method)
+  values ('aaaaaaaa-0000-0000-0000-000000000000', (select id from t where k = 'o2'), 4000000, 'cash');
+select tests.login('a0000000-0000-0000-0000-000000000002');
+select lives_ok($$ select public.dispatch_order((select id from t where k = 'o2'), tests.loc('Finished goods / showroom'), current_date, null, null,
+    (select jsonb_agg(jsonb_build_object('item', id, 'qty', quantity)) from public.order_items where order_id = (select id from t where k = 'o2')),
+    gen_random_uuid()) $$, 'The order is still dispatched');
+reset role;
+select is((select count(*)::int from public.stock_movements where stock_item_id = tests.piece((select id from t where k = 'o2'))), 0,
+  'with no stock movement for a piece that never went through QC');
 
 select * from finish();
 rollback;

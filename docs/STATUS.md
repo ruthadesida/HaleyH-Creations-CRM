@@ -82,7 +82,7 @@ Legend: ✅ works and tested · 🧪 built, verification pending · 🚧 in prog
 | Feature | Status | Notes |
 |---|---|---|
 | Quotations (not sales, reserve nothing) | ✅ | Database-tested; browser workflow test |
-| Confirm order: reserve available stock, linked production job for the rest | ✅ | Spec 2 test G; no duplicate jobs or reservations |
+| Confirm order: reserve available stock, linked production job for the rest | ✅ | Spec 2 test G; no duplicate jobs or reservations. Typed-in made-to-order items get a job too (0046) |
 | Customer payments and deposits ("Recorded manually"); refunds and voids (owners) | ✅ | Spec 2 test H |
 | Dispatch: partial, from QC-passed stock only, reservation used first; owner approval when money is owed | ✅ | Spec 2 tests G, I, M |
 | Delivery confirmation | ✅ | |
