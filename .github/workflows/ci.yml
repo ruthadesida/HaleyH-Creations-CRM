@@ -109,7 +109,8 @@ jobs:
         with:
           version: 3.0.0
       - name: Start local Supabase
-        run: supabase start -x studio,imgproxy,realtime,storage-api,edge-runtime,logflare,vector,supavisor,postgres-meta
+        # Storage stays on: the order-photo test uploads a picture.
+        run: supabase start -x studio,imgproxy,realtime,edge-runtime,logflare,vector,supavisor,postgres-meta
       - name: Export Supabase settings
         run: |
           supabase status -o env > .supabase.env
