@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { listInput, makeSku, materialSchema, productSchema, transferSchema } from "./stock";
 
-const base = { kind: "raw_material", code: "FAB-001", name: "Blue Ankara", category: "", colour: "", specs: "",
+const base = { kind: "raw_material", code: "FAB-001", name: "Blue Ankara", category: "Fabric", colour: "Blue", specs: "",
   base_unit: "m", purchase_unit: "", purchase_factor: "", default_supplier_id: "", default_location_id: "", reorder_level: "" };
 
 describe("materialSchema", () => {
@@ -9,6 +9,12 @@ describe("materialSchema", () => {
     const r = materialSchema.parse(base);
     expect(r.purchase_factor).toBeNull();
     expect(r.reorder_level).toBeNull();
+  });
+  it("needs a category from the list and a colour; the code may be left for the database", () => {
+    expect(materialSchema.parse({ ...base, code: "" }).code).toBeNull();
+    expect(materialSchema.safeParse({ ...base, category: "" }).success).toBe(false);
+    expect(materialSchema.safeParse({ ...base, category: "Hardware" }).success).toBe(false);
+    expect(materialSchema.safeParse({ ...base, colour: " " }).success).toBe(false);
   });
   it("needs both a purchase unit and its size", () => {
     expect(materialSchema.safeParse({ ...base, purchase_unit: "roll" }).success).toBe(false);

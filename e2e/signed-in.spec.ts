@@ -31,7 +31,7 @@ test.beforeAll(async ({ browser }) => {
   const zip = (await itemId(business.id, "ZIP-20"))!;
   // A list being entered item by item (shows on the add page and as its own batch page).
   const { data: entering, error: enterError } = await owner.client.rpc("add_opening_entry", {
-    p_business_id: business.id, p_line: { item_id: zip, location_id: (await locationIds(owner.client, business.id))["Production floor"], quantity: "5", unit: "pc", unit_cost: "" },
+    p_business_id: business.id, p_line: { item_id: zip, location_id: (await locationIds(owner.client, business.id))["Production floor"], quantity: "5", unit: "pc", unit_cost: "500" },
   });
   if (enterError || !entering) throw new Error(`add_opening_entry failed: ${enterError?.message}`);
   const p2 = await seedPhase2(owner, business.id);

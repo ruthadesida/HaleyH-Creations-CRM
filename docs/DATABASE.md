@@ -222,6 +222,16 @@ Tables (owners read; writes only through functions): `vat_returns`, `tax_payment
 
 `app.normalize_phone` turns a number written with both the country code and the trunk 0 (`+234-08031112222`, as Zoho exports it) into `+2348031112222`, like the other copies of that number; the migration rewrites the affected customers so the stored `phone_normalized` / `whatsapp_normalized` columns recompute. `src/lib/phone.ts` mirrors it.
 
+## Order edits, job material prices, repair media, required prices (migrations 0048–0054)
+
+- **0048** `public.edit_order(order, items jsonb, promised_date, discount, delivery_fee, delivery fields, notes)`: office only, nothing dispatched, not cancelled; items keep their `id`, new ones have none, missing ones are removed. On a confirmed order `app.resync_order_line` releases or adds reservations and shrinks, grows, completes or cancels the line's job; `app.remove_order_line` cancels and unlinks an unstarted job and deletes an unused one-off piece. `guard_order_items`/`guard_order_money` allow changes only while `app.editing_order` is set to that order (set inside edit_order).
+- **0049** `job_material_prices` (job, material, kobo per base unit; no client grants; audited). `set_job_material_price` (cost viewers), `material_prices(business)`, `job_material_costs(job)` (source job / average / list / last / none).
+- **0050** `repair_photos`, `repair_measurements`, private bucket `repair-photos`: office writes, office and production read.
+- **0051** `add_opening_entry` is a wrapper (the old one is `app.add_opening_entry`): cost required; an unpriced finished good needs `selling_price` (first price only). `set_new_product_prices(product, price, cost)` for staff who may add products, while it has no prices.
+- **0052** `stock_items.list_cost` (entered price per base unit; insert/update only, read through `material_prices`). Codes for new materials from the category (`app.material_category_prefix`, `app.next_material_code`, BEFORE INSERT trigger when the code is blank).
+- **0053** `unpriced_stock_items(business)`: ids of finished goods with no selling price, for the stock-entry screen.
+- **0054** (review): `resync_order_line(item, old type)` reserves later stock only beyond what the open job makes, completes a job only with nothing left in WIP, releases and re-plans an allocated job, refuses switching a custom line being made to ready-made; removed lines' jobs become stock jobs; duplicate lines refused. Repair photos get the order photo guards. `next_material_code` is case-insensitive, counts codes on open stock lists, and is callable (`public.next_material_code`) by staff who count stock. `add_opening_entry` checks the selling price for items named by code too. `set_job_material_price` only for a material on an open job.
+
 ## Stock counting and order photos (migrations 0040–0047)
 
 - **0047** (review of 0046): `dispatch_order` takes a one-off piece out of stock only up to what was reserved for the line (the QC-passed piece); the rest of the line goes out with no movement (job cancelled, piece rejected, made outside the app, or orders under way before 0046), so dispatch never blocks. `order_item_id` is granted for select.

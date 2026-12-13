@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { MATERIAL_CATEGORY_NAMES } from "@/lib/material-categories";
 import { friendlyDbError } from "@/lib/action-state";
 import { authorize, can } from "@/lib/dal";
 import { parseMoneyInput } from "@/lib/money";
@@ -159,24 +160,19 @@ const entrySchema = z.object({
   quantity: z.string().trim().regex(/^\d+(\.\d{1,4})?$/, "Enter how many, like 12 or 2.5."),
   unit: z.string().trim().min(1, "Choose the unit.").max(10),
   cost: z.string().trim().max(30).optional(),
+  selling_price: z.string().trim().max(30).optional(),
 });
 export type EntryInput = z.input<typeof entrySchema>;
-
-/** A short readable code for a new material, e.g. "BLACKTHREA-7K2Q". */
-function newCode(name: string) {
-  const stem = name.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10) || "ITEM";
-  const tail = Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b % 32]).join("");
-  return `${stem}-${tail}`;
-}
 
 export async function addEntry(slug: string, input: EntryInput): Promise<{ ok: boolean; message: string }> {
   const { business } = await authorize(slug, can.countStock);
   const parsed = entrySchema.safeParse({ ...input, quantity: String(input.quantity ?? "").replace(/,/g, "") });
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Check the item." };
   const e = parsed.data;
-  const costText = e.cost ?? "";
-  const cost = costText ? parseMoneyInput(costText) : null;
-  if (costText && cost === null) return { ok: false, message: "Enter the cost like 2500, or leave it blank if you don't know it." };
+  const cost = parseMoneyInput(e.cost ?? "");
+  if (cost === null) return { ok: false, message: "Enter what one unit cost the business, like 2500." };
+  const selling = e.selling_price ? parseMoneyInput(e.selling_price) : null;
+  if (e.selling_price && !selling) return { ok: false, message: "Enter the selling price like 45000." };
 
   const supabase = await createClient();
   let line: Record<string, unknown>;
@@ -185,21 +181,21 @@ export async function addEntry(slug: string, input: EntryInput): Promise<{ ok: b
   } else {
     if (!e.name) return { ok: false, message: "Choose an item from the list, or type the name of a new one." };
     if (!e.kind || !e.base_unit) return { ok: false, message: "Choose the type and the unit it's counted in." };
+    // A brand-new material (no code yet) needs its category and colour; one already on your list has them.
+    if (!e.code && (!e.category || !MATERIAL_CATEGORY_NAMES.includes(e.category))) return { ok: false, message: "Choose the category." };
+    if (!e.code && !e.colour) return { ok: false, message: "Enter the colour (or “Assorted” / “Clear”)." };
     let code = e.code;
     if (!code) {
-      // A fresh code that isn't taken (an existing code would attach the count to that item).
-      for (let i = 0; i < 5 && !code; i++) {
-        const c = newCode(e.name);
-        const { data } = await supabase.from("stock_items").select("id").eq("business_id", business.id).ilike("code", c).maybeSingle();
-        if (!data) code = c;
-      }
-      if (!code) return { ok: false, message: "Something went wrong. Please try again." };
+      // The next numbered code for the category (LIN-004…), counting codes on open lists too.
+      const { data, error: codeError } = await supabase.rpc("next_material_code", { p_business_id: business.id, p_category: e.category ?? "" });
+      if (codeError || !data) return { ok: false, message: "Something went wrong. Please try again." };
+      code = data;
     }
     line = { code, name: e.name, kind: e.kind, base_unit: e.base_unit, category: e.category ?? "", colour: e.colour ?? "" };
   }
   const { error } = await supabase.rpc("add_opening_entry", {
     p_business_id: business.id,
-    p_line: { ...line, location_id: e.location_id, quantity: e.quantity, unit: e.unit, unit_cost: cost === null ? "" : String(cost) },
+    p_line: { ...line, location_id: e.location_id, quantity: e.quantity, unit: e.unit, unit_cost: String(cost), ...(selling ? { selling_price: String(selling) } : {}) },
   });
   if (error) return { ok: false, message: friendlyDbError(error) };
   refresh();

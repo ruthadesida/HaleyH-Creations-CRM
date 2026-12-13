@@ -1,3 +1,4 @@
+import { MATERIAL_CATEGORY_NAMES } from "@/lib/material-categories";
 import { z } from "zod";
 import { optionalText, optionalUuid, requiredText } from "./common";
 
@@ -22,10 +23,13 @@ const optionalDecimal = (message: string) =>
 export const materialSchema = z
   .object({
     kind: z.enum(["raw_material", "packaging"]),
-    code: requiredText(60, "Give the item a unique code, e.g. FAB-001."),
+    // Blank on a new item: the database makes one from the category (FAB-001, ZIP-001…).
+    code: optionalText(60),
     name: requiredText(200, "Enter a name."),
-    category: optionalText(80),
-    colour: optionalText(60),
+    category: z.string().trim().refine((v) => MATERIAL_CATEGORY_NAMES.includes(v), "Choose a category."),
+    colour: requiredText(60, "Enter the colour (or \u201cAssorted\u201d / \u201cClear\u201d if it has none)."),
+    // Naira per base unit. Required for a new item; blank on an edit keeps the current price.
+    price: z.string().trim().max(30).optional(),
     specs: optionalText(500),
     base_unit: z.enum(UNIT_CODES, { message: "Choose the unit you count this in." }),
     purchase_unit: optionalText(30),

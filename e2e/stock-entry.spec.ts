@@ -56,7 +56,7 @@ test("staff count stock and add order photos; the owner approves; production see
     jobId = job!.id;
   });
 
-  await test.step("the front office counts a product and a new material (no costs) and sends the list", async () => {
+  await test.step("the front office counts a product and a new material, with their costs, and sends the list", async () => {
     await signIn(page, office, `/w/${business.slug}/stock/opening/add`);
     await expect(page.getByRole("heading", { level: 1, name: "Add opening stock" })).toBeVisible();
 
@@ -64,29 +64,37 @@ test("staff count stock and add order photos; the owner approves; production see
     await page.getByRole("button", { name: /Silk kaftan/ }).click();
     await page.getByLabel("How many").fill("3");
     await page.getByRole("button", { name: "Add to my list" }).click();
+    await expect(page.getByText("Enter what one unit cost the business.")).toBeVisible(); // the cost is required
+    await page.getByLabel(/^Cost per/).fill("25000");
+    await page.getByRole("button", { name: "Add to my list" }).click();
     await expect(page.getByText("Your list · 1 item")).toBeVisible();
 
     await page.getByLabel("Item", { exact: true }).fill("White lining");
     await page.getByRole("button", { name: /as a new material/ }).click();
     await page.getByLabel("Counted in").selectOption("m");
+    await page.getByLabel("Category").selectOption("Linings & interfacing");
+    await page.getByLabel("Colour").fill("White");
+    await page.getByLabel(/^Cost per/).fill("1500");
     await page.getByLabel("How many").fill("10");
     await page.getByLabel("Where is it?").selectOption({ label: "Raw material store" });
     await page.getByRole("button", { name: "Add to my list" }).click();
     await expect(page.getByText("Your list · 2 items")).toBeVisible();
-    await expect(page.getByText("no cost").first()).toBeVisible();
 
     await page.getByRole("button", { name: "Send for approval" }).click();
     await yes();
     await expect(page.getByText("Sent. An owner will check and approve it.")).toBeVisible();
   });
 
-  await test.step("the front office adds a product without a price", async () => {
+  await test.step("the front office adds a product with its selling and cost price (both required)", async () => {
     await page.goto(`/w/${business.slug}/stock/products/new`);
-    await expect(page.getByLabel("Selling price (₦)")).toHaveCount(0);
     await page.getByLabel("Product name").fill("Beaded clutch");
     await page.getByRole("button", { name: /^Create product/ }).click();
+    await expect(page.getByText("Enter the selling price, like 45000.")).toBeVisible();
+    await page.getByLabel("Selling price (₦)").fill("30000");
+    await page.getByLabel("Cost price (₦)").fill("12000");
+    await page.getByRole("button", { name: /^Create product/ }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Beaded clutch" })).toBeVisible();
-    await expect(page.getByText("No price").first()).toBeVisible();
+    await expect(page.getByText("₦30,000").first()).toBeVisible();
   });
 
   await test.step("the owner approves the list and it becomes stock", async () => {
@@ -101,7 +109,8 @@ test("staff count stock and add order photos; the owner approves; production see
     await expect(ownerPage.getByText("Approved and posted.", { exact: false })).toBeVisible();
     await expect.poll(() => onHand(business.id, "KAF-L", "Finished goods / showroom")).toBe(3);
     const { data: lining } = await admin().from("stock_items").select("code, cost_missing").eq("business_id", business.id).eq("name", "White lining").single();
-    expect(lining?.cost_missing).toBe(true);
+    expect(lining?.cost_missing).toBe(false);
+    expect(lining?.code).toMatch(/^LIN-/);
     await expect.poll(() => onHand(business.id, lining!.code, "Raw material store")).toBe(10);
     await ownerPage.context().close();
   });

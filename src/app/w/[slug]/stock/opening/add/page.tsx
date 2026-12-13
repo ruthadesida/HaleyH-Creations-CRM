@@ -17,7 +17,7 @@ async function Entry({ params }: PageProps<"/w/[slug]/stock/opening/add">) {
   const { slug } = await params;
   const { business, role, user } = await pageWorkspace(slug, can.countStock);
   const supabase = await createClient();
-  const [{ data: b }, locations, { data: units }, { data: items }, { data: batch }] = await Promise.all([
+  const [{ data: b }, locations, { data: units }, { data: items }, { data: batch }, { data: unpriced }] = await Promise.all([
     supabase.from("businesses").select("cutover_date").eq("id", business.id).single(),
     getLocations(business.id),
     supabase.from("units").select("code, name, dimension").order("dimension"),
@@ -26,7 +26,9 @@ async function Entry({ params }: PageProps<"/w/[slug]/stock/opening/add">) {
     supabase.from("opening_batches").select("id, reference")
       .eq("business_id", business.id).eq("status", "entering").eq("created_by", user.id)
       .order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    supabase.rpc("unpriced_stock_items", { p_business_id: business.id }),
   ]);
+  const noPrice = new Set((unpriced ?? []) as string[]);
 
   if (!b?.cutover_date) {
     return (
@@ -64,11 +66,11 @@ async function Entry({ params }: PageProps<"/w/[slug]/stock/opening/add">) {
     <>
       <p className="mb-5 text-muted">
         Count what you have now. It will be dated <strong className="text-ink">{formatDate(b.cutover_date)}</strong> (the cutover date) and
-        counts as stock only after an owner approves your list. Leave the cost blank if you don&rsquo;t know it.
+        counts as stock only after an owner approves your list. Enter what each unit cost the business, and for a product with no selling price yet, what it sells for.
       </p>
       <EntryForm
         slug={slug}
-        items={[...pending, ...(items ?? []).map((i) => ({ ...i, id: i.id as string | null }))]}
+        items={[...pending, ...(items ?? []).map((i) => ({ ...i, id: i.id as string | null, unpriced: noPrice.has(i.id) }))]}
         units={units ?? []}
         locations={usable.map((l) => ({ id: l.id, name: l.name }))}
         defaultLocation={defaultLocation}

@@ -39,19 +39,18 @@ export function ProductForm({ action, canPrice = true }: { action: (p: ActionSta
             <option value="made_to_order">Made to order</option>
           </Select>
         </Field>
-        {canPrice && (
+        {(
           <>
-            <Field label="Selling price (₦)" htmlFor="price" optional error={err("price")} hint="Leave blank if it isn't priced yet.">
+            <Field label="Selling price (₦)" htmlFor="price" error={err("price")} hint="What one sells for. Sizes and colours start at this price.">
               <Input id="price" name="price" inputMode="decimal" defaultValue={v("price")} placeholder="45000" />
             </Field>
-            <Field label="Cost price (₦)" htmlFor="cost" optional error={err("cost")}
-              hint="What one costs you. Used for profit when an item has no production or purchase cost. Only owners (and staff you allow to see costs) see it.">
+            <Field label="Cost price (₦)" htmlFor="cost" error={err("cost")}
+              hint={canPrice ? "What one costs you. Used for profit when an item has no production or purchase cost. Only owners (and staff you allow to see costs) see it." : "What one costs the business. Only owners see it afterwards, and they can change either price."}>
               <Input id="cost" name="cost" inputMode="decimal" defaultValue={v("cost")} placeholder="20000" />
             </Field>
           </>
         )}
       </div>
-      {!canPrice && <p className="text-sm text-muted">An owner adds the selling price later. Until then the product shows &ldquo;No price&rdquo;.</p>}
       <fieldset className="flex flex-col gap-5 rounded-[var(--radius-card)] border border-line bg-surface p-4">
         <legend className="px-1 font-medium">Variants</legend>
         <Field label="Sizes" htmlFor="sizes" optional hint="Separate with commas, e.g. S, M, L or 38, 39, 40">

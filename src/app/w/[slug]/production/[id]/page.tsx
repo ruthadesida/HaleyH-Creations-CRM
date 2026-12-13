@@ -12,6 +12,7 @@ import { can, pageWorkspace } from "@/lib/dal";
 import { formatDate, todayIn } from "@/lib/dates";
 import { JOB_STATUS, STOCK_DOC_LABEL } from "@/lib/labels";
 import { canViewCosts, formatQty, getLocations } from "@/lib/stock";
+import { formatMoney } from "@/lib/money";
 import { createClient } from "@/lib/supabase/server";
 import { allocateJob, cancelJob, releaseJob, submitForQc } from "../actions";
 import { AssignSheet, CostsSheet, FeeSheet, MoveSheet, PlanSheet, QcSheet } from "./job-forms";
@@ -44,11 +45,15 @@ async function Job({ params }: PageProps<"/w/[slug]/production/[id]">) {
     supabase.from("qc_checklists").select("items").eq("business_id", business.id).eq("category", job.products?.category ?? "other").maybeSingle(),
   ]);
   const itemIds = (mats ?? []).map((m) => m.stock_item_id);
-  const [{ data: avail }, costs, { data: profiles }] = await Promise.all([
+  const [{ data: avail }, costs, { data: profiles }, { data: priceRows }, { data: matCosts }] = await Promise.all([
     itemIds.length ? supabase.from("stock_availability").select("stock_item_id, available").in("stock_item_id", itemIds) : Promise.resolve({ data: [] as { stock_item_id: string; available: number }[] }),
     showCosts ? supabase.rpc("job_costs", { p_job: id }).then((r) => r.data?.[0]) : Promise.resolve(undefined),
     supabase.from("profiles").select("id, full_name"),
+    showCosts ? supabase.rpc("material_prices", { p_business_id: business.id }) : Promise.resolve({ data: null }),
+    showCosts ? supabase.rpc("job_material_costs", { p_job: id }) : Promise.resolve({ data: null }),
   ]);
+  const prices = showCosts ? Object.fromEntries((priceRows ?? []).map((p) => [p.stock_item_id, p.unit_cost === null ? null : Number(p.unit_cost)])) : undefined;
+  const costOf = new Map((matCosts ?? []).map((c) => [c.stock_item_id, c]));
   // The order behind this job (if any): its photos and measurements, without customer details or prices.
   const forOrder = (await supabase.rpc("job_order_reference", { p_job: id })).data?.[0];
   const media = forOrder ? await loadOrderMedia(business.id, forOrder.order_id, business.timezone) : null;
@@ -72,6 +77,7 @@ async function Job({ params }: PageProps<"/w/[slug]/production/[id]">) {
       short: need > 0 && available < need ? round4(need - Math.max(available, 0)) : 0,
       unit: m.stock_items?.base_unit ?? "", name: m.stock_items?.name ?? "Item",
       atMaker: atMakerOf.get(m.stock_item_id) ?? 0,
+      cost: costOf.get(m.stock_item_id),
     };
   }).sort((a, b) => a.name.localeCompare(b.name));
 
@@ -84,6 +90,11 @@ async function Job({ params }: PageProps<"/w/[slug]/production/[id]">) {
   const store = storeLocs.find((l) => l.kind === "store")?.id;
   const showroom = storeLocs.find((l) => l.kind === "showroom")?.id;
   const shortages = rows.filter((r) => r.short > 0);
+  // Estimated cost of the job from the planned materials at their prices, plus labour and other costs.
+  const plannedMaterials = rows.reduce((t, r) => t + Number(r.cost?.planned_value ?? 0), 0);
+  const unpricedMats = rows.filter((r) => r.planned > 0 && (!r.cost || r.cost.source === "none"));
+  const estimate = costs ? plannedMaterials + Number(costs.labour_cost) + Number(costs.other_cost) : 0;
+  const perItem = Number(job.planned_qty) > 0 ? estimate / Number(job.planned_qty) : 0;
   const base = `/w/${slug}`;
 
   return (
@@ -151,7 +162,7 @@ async function Job({ params }: PageProps<"/w/[slug]/production/[id]">) {
               </StartStep>
               <StartStep n={2} done={rows.length > 0} title="Plan the materials"
                 detail={rows.length > 0 ? rows.map((r) => `${r.name} ${formatQty(r.planned, r.unit)}`).join(" · ") : "Nothing planned yet: add the fabric, lining, zips and so on."}>
-                <PlanSheet slug={slug} jobId={id} items={items ?? []} units={units ?? []}
+                <PlanSheet slug={slug} jobId={id} items={items ?? []} units={units ?? []} prices={prices} currency={business.currency}
                   trigger={rows.length > 0 ? { label: "Add more materials", variant: "secondary" } : { label: "Add materials" }} />
               </StartStep>
               <StartStep n={3} done={rows.length > 0 && rows.every((r) => r.need === 0)} title="Reserve and hand over"
@@ -178,7 +189,7 @@ async function Job({ params }: PageProps<"/w/[slug]/production/[id]">) {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
         <div className="flex flex-col gap-6">
           <section>
-            <SectionTitle action={open && <PlanSheet slug={slug} jobId={id} items={items ?? []} units={units ?? []} />}>Materials</SectionTitle>
+            <SectionTitle action={open && <PlanSheet slug={slug} jobId={id} items={items ?? []} units={units ?? []} prices={prices} currency={business.currency} />}>Materials</SectionTitle>
             {rows.length === 0 ? (
               <Card className="px-4 py-5 text-muted">No materials planned. Choose a recipe when creating the job, or plan materials here.</Card>
             ) : (
@@ -190,6 +201,13 @@ async function Job({ params }: PageProps<"/w/[slug]/production/[id]">) {
                         <span className="font-medium">{r.name} {r.source === "extra" && <Chip tone="neutral" className="ml-1 align-middle">Extra</Chip>}</span>
                         <span className="tabular text-sm">Planned {formatQty(r.planned, r.unit)}</span>
                       </span>
+                      {showCosts && (
+                        <span className="text-sm tabular">
+                          {r.cost && r.cost.source !== "none"
+                            ? <>{formatMoney(Math.round(Number(r.cost.unit_cost)), business.currency)} per {r.unit} · <span className="font-medium">{formatMoney(Math.round(Number(r.cost.planned_value)), business.currency)}</span>{r.cost.source !== "job" && <span className="text-muted"> ({r.cost.source === "average" ? "stock cost" : r.cost.source === "list" ? "material price" : "last price used"})</span>}</>
+                            : <span className="text-warn">No price yet</span>}
+                        </span>
+                      )}
                       <span className="text-sm text-muted">
                         {r.res > 0 && `Reserved ${formatQty(r.res, r.unit)} · `}
                         Issued {formatQty(r.issued, r.unit)}
@@ -264,11 +282,20 @@ async function Job({ params }: PageProps<"/w/[slug]/production/[id]">) {
                 <CostsSheet slug={slug} jobId={id} labour={String(Math.round(Number(costs.labour_cost)) / 100)} other={String(Math.round(Number(costs.other_cost)) / 100)} />}>
                 Costs
               </SectionTitle>
+              <Card className="mb-3 px-4">
+                <dl>
+                  <Detail label="Materials planned"><Money minor={Math.round(plannedMaterials)} currency={business.currency} /></Detail>
+                  <Detail label="Maker labour"><Money minor={Math.round(Number(costs.labour_cost))} currency={business.currency} /></Detail>
+                  {Number(costs.other_cost) > 0 && <Detail label="Other direct costs"><Money minor={Math.round(Number(costs.other_cost))} currency={business.currency} /></Detail>}
+                  <Detail label="Estimated cost of the job"><Money minor={Math.round(estimate)} currency={business.currency} className="font-medium" /></Detail>
+                  <Detail label={`Estimated cost per item (${Number(job.planned_qty)} planned)`}><Money minor={Math.round(perItem)} currency={business.currency} className="font-display text-2xl" /></Detail>
+                </dl>
+                {unpricedMats.length > 0 && <p className="pb-3 text-sm text-warn">Estimated: {unpricedMats.map((r) => r.name).join(", ")} {unpricedMats.length === 1 ? "has" : "have"} no price yet. Add it with Add more materials.</p>}
+              </Card>
+              <p className="mb-1 text-sm text-muted">Actual, from the stock records</p>
               <Card className="px-4">
                 <dl>
                   <Detail label="Materials used (net of returns)"><Money minor={Math.round(Number(costs.material_value))} currency={business.currency} /></Detail>
-                  <Detail label="Maker labour"><Money minor={Math.round(Number(costs.labour_cost))} currency={business.currency} /></Detail>
-                  {Number(costs.other_cost) > 0 && <Detail label="Other direct costs"><Money minor={Math.round(Number(costs.other_cost))} currency={business.currency} /></Detail>}
                   <Detail label="Moved to finished stock"><Money minor={Math.round(Number(costs.completed_value))} currency={business.currency} /></Detail>
                   <Detail label="Still in work in progress"><Money minor={Math.round(Number(costs.wip_value))} currency={business.currency} /></Detail>
                   {can.own(role) && job.maker_id && job.status === "completed" && (

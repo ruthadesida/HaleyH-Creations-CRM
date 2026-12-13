@@ -11,13 +11,20 @@ import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { formatMeasurement, MEASUREMENT_FIELDS, measurementLabel, type MeasurementUnit } from "@/lib/measurements";
 import { shrinkImage } from "@/lib/shrink-image";
+import { archiveRepairPhoto, saveRepairMeasurements, uploadRepairPhoto } from "../../repairs/[id]/media-actions";
 import { archiveOrderPhoto, saveOrderMeasurements, uploadOrderPhoto } from "./media-actions";
+
+type Kind = "order" | "repair";
+const ACTIONS = {
+  order: { upload: uploadOrderPhoto, archive: archiveOrderPhoto, save: saveOrderMeasurements, photos: "order-photos" },
+  repair: { upload: uploadRepairPhoto, archive: archiveRepairPhoto, save: saveRepairMeasurements, photos: "repair-photos" },
+} as const;
 
 export type OrderPhoto = { id: string; caption: string | null };
 export type OrderMeasurements = { unit: MeasurementUnit; sizes: Record<string, number>; notes: string | null; updated: string | null };
 
 /** Photos of what the customer wants, and their measurements. `editable` for the office; production only views. */
-export function OrderMedia({ slug, orderId, photos, measurements, prefill, editable, title = "Photos & measurements" }: {
+export function OrderMedia({ slug, orderId, photos, measurements, prefill, editable, title = "Photos & measurements", kind = "order" }: {
   slug: string;
   orderId: string;
   photos: OrderPhoto[];
@@ -26,12 +33,15 @@ export function OrderMedia({ slug, orderId, photos, measurements, prefill, edita
   prefill?: { unit: MeasurementUnit; sizes: Record<string, number> } | null;
   editable: boolean;
   title?: string;
+  /** An order (default) or a repair: the same sheet, stored with that record. */
+  kind?: Kind;
 }) {
+  const a = ACTIONS[kind];
   const [pending, start] = useTransition();
   const [uploading, setUploading] = useState(0);
   const [confirm, confirmDialog] = useConfirm();
   const [viewing, setViewing] = useState<OrderPhoto | null>(null);
-  const src = (id: string) => `/w/${slug}/order-photos/${id}`;
+  const src = (id: string) => `/w/${slug}/${a.photos}/${id}`;
 
   function addPhotos(files: FileList | null) {
     const list = Array.from(files ?? []).slice(0, 10);
@@ -44,12 +54,12 @@ export function OrderMedia({ slug, orderId, photos, measurements, prefill, edita
       try {
         const fd = new FormData();
         fd.set("file", await shrinkImage(f));
-        const r = await uploadOrderPhoto(slug, orderId, fd);
+        const r = await a.upload(slug, orderId, fd);
         if (r.ok) added++;
         else toast.error(r.message);
       } catch (e) {
         // A dropped connection or a server error: always say so, never fail silently.
-        console.error("Order photo upload failed", e);
+        console.error("Photo upload failed", e);
         toast.error("The photo didn't upload. Check the connection and try again.");
       } finally {
         setUploading((n) => n - 1);
@@ -78,10 +88,10 @@ export function OrderMedia({ slug, orderId, photos, measurements, prefill, edita
                     <img src={src(p.id)} alt={p.caption ?? "Photo of the item"} loading="lazy" className="size-full object-cover" />
                   </button>
                   {editable && (
-                    <button type="button" disabled={pending} aria-label="Remove this photo from the order"
+                    <button type="button" disabled={pending} aria-label={`Remove this photo from the ${kind}`}
                       onClick={async () => {
-                        if (!(await confirm("Remove this photo from the order? It stays in the history."))) return;
-                        start(async () => { const r = await archiveOrderPhoto(slug, p.id); (r.ok ? toast.success : toast.error)(r.message); });
+                        if (!(await confirm(`Remove this photo from the ${kind}? It stays in the history.`))) return;
+                        start(async () => { const r = await a.archive(slug, p.id); (r.ok ? toast.success : toast.error)(r.message); });
                       }}
                       className="absolute top-0 right-0 flex size-11 items-center justify-center rounded-full bg-ink/70 text-ivory">
                       <X aria-hidden className="size-4" />
@@ -91,7 +101,7 @@ export function OrderMedia({ slug, orderId, photos, measurements, prefill, edita
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-muted">{editable ? "Add a picture of the dress, shoe or bag the customer wants (a screenshot is fine)." : "No photos on this order."}</p>
+            <p className="text-sm text-muted">{editable ? (kind === "repair" ? "Add a picture of the item and the damage to fix." : "Add a picture of the dress, shoe or bag the customer wants (a screenshot is fine).") : `No photos on this ${kind}.`}</p>
           )}
           {editable && (
             <label className={`inline-flex h-12 cursor-pointer items-center justify-center gap-2 self-start rounded-[var(--radius-card)] border border-line px-4 font-medium transition-transform duration-150 active:scale-[0.97] ${uploading ? "opacity-60" : ""}`}>
@@ -105,7 +115,7 @@ export function OrderMedia({ slug, orderId, photos, measurements, prefill, edita
         <div className="flex flex-col gap-3 border-t border-line pt-4">
           <div className="flex items-center justify-between gap-3">
             <p className="font-medium">Measurements{measurements ? ` (${measurements.unit === "in" ? "inches" : "cm"})` : ""}</p>
-            {editable && <MeasurementSheet slug={slug} orderId={orderId} current={measurements} prefill={prefill ?? null} />}
+            {editable && <MeasurementSheet kind={kind} slug={slug} orderId={orderId} current={measurements} prefill={prefill ?? null} />}
           </div>
           {measurements && (filled.length > 0 || extra.length > 0) ? (
             <dl className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
@@ -117,7 +127,7 @@ export function OrderMedia({ slug, orderId, photos, measurements, prefill, edita
               ))}
             </dl>
           ) : (
-            <p className="text-sm text-muted">{editable ? "No measurements yet." : "No measurements on this order."}</p>
+            <p className="text-sm text-muted">{editable ? "No measurements yet." : `No measurements on this ${kind}.`}</p>
           )}
           {measurements?.notes && <p className="text-sm whitespace-pre-line">{measurements.notes}</p>}
           {measurements?.updated && <p className="text-xs text-muted">{measurements.updated}</p>}
@@ -137,8 +147,8 @@ export function OrderMedia({ slug, orderId, photos, measurements, prefill, edita
   );
 }
 
-function MeasurementSheet({ slug, orderId, current, prefill }: {
-  slug: string; orderId: string; current: OrderMeasurements | null; prefill: { unit: MeasurementUnit; sizes: Record<string, number> } | null;
+function MeasurementSheet({ kind, slug, orderId, current, prefill }: {
+  kind: Kind; slug: string; orderId: string; current: OrderMeasurements | null; prefill: { unit: MeasurementUnit; sizes: Record<string, number> } | null;
 }) {
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
@@ -157,7 +167,7 @@ function MeasurementSheet({ slug, orderId, current, prefill }: {
           const values: Record<string, string> = {};
           for (const f of MEASUREMENT_FIELDS) values[f.key] = String(fd.get(`m-${f.key}`) ?? "");
           start(async () => {
-            const r = await saveOrderMeasurements(slug, orderId, { unit, notes: String(fd.get("m-notes") ?? ""), values });
+            const r = await ACTIONS[kind].save(slug, orderId, { unit, notes: String(fd.get("m-notes") ?? ""), values });
             (r.ok ? toast.success : toast.error)(r.message);
             if (r.ok) setOpen(false);
           });

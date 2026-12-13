@@ -1,4 +1,4 @@
-import { FileText } from "lucide-react";
+import { FileText, Pencil } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -82,6 +82,7 @@ async function Order({ params }: PageProps<"/w/[slug]/orders/[id]">) {
       <ToastOnParam messages={{
         quote: "Saved as a quotation.", confirmed: "Order confirmed. Stock in hand is reserved.",
         unconfirmed: "Saved, but it couldn't be confirmed yet. Check it and tap Confirm order.",
+        edited: "Order updated.",
       }} />
       <BackLink href={`${base}/orders`}>Orders</BackLink>
       <header className="mb-6 flex flex-col gap-3">
@@ -122,6 +123,14 @@ async function Order({ params }: PageProps<"/w/[slug]/orders/[id]">) {
             {anyOut && <ReturnSheet slug={slug} orderId={id} today={today}
               lines={(items ?? []).filter((i) => i.dispatched_quantity - (returnedOf.get(i.id) ?? 0) > 0)
                 .map((i) => ({ id: i.id, description: i.description, remaining: i.dispatched_quantity - (returnedOf.get(i.id) ?? 0) }))} />}
+            {!anyOut && o.fulfilment_stage !== "delivered" && (
+              <ButtonLink href={`${base}/orders/${id}/edit`} variant="secondary"><Pencil aria-hidden /> Edit order</ButtonLink>
+            )}
+            {!anyOut && (
+              <ReasonButton label="Cancel order" title={`Cancel ${o.order_number}`} variant="danger"
+                explain="The order is kept for the record and marked cancelled. Reserved stock is released. Production jobs not yet started are cancelled; jobs already under way carry on for stock. Money received stays recorded as a refund due."
+                action={cancelOrder.bind(null, slug, id)} confirmLabel="Cancel order" />
+            )}
             <MoreActions>
             {confirmed && short && <ActionButton variant="ghost" action={reserveStock.bind(null, slug, id)}>Reserve newly arrived stock</ActionButton>}
             {confirmed && can.own(role) && Number(o.net_paid_minor) > 0 && <PaymentSheet slug={slug} orderId={id} kind="refund" today={today} />}
@@ -132,11 +141,6 @@ async function Order({ params }: PageProps<"/w/[slug]/orders/[id]">) {
                 business: business.name, total: formatMoney(o.total_minor ?? 0, cur), paid: formatMoney(o.net_paid_minor ?? 0, cur),
                 balance: formatMoney(Math.max(o.balance_minor ?? 0, 0), cur), courier: o.courier_name ? ` with ${o.courier_name}` : "",
               }} />
-            {!anyOut && (
-              <ReasonButton label="Cancel order" title={`Cancel ${o.order_number}`} variant="danger"
-                explain="Releases reserved stock. Production jobs not yet started are cancelled; jobs already under way carry on for stock. Money received stays recorded as a refund due."
-                action={cancelOrder.bind(null, slug, id)} confirmLabel="Cancel order" />
-            )}
             </MoreActions>
           </div>
         )}

@@ -7,9 +7,10 @@ import { toast } from "sonner";
 import { Card } from "@/components/ui/bits";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
+import { categoriesFor } from "@/lib/material-categories";
 import { addEntry } from "../actions";
 
-export type EntryItem = { id: string | null; code: string; name: string; kind: string; base_unit: string; colour: string | null };
+export type EntryItem = { id: string | null; code: string; name: string; kind: string; base_unit: string; colour: string | null; unpriced?: boolean };
 type Unit = { code: string; name: string; dimension: string };
 
 const KIND_LABEL: Record<string, string> = { raw_material: "Material", packaging: "Packaging", finished_good: "Product" };
@@ -30,6 +31,7 @@ export function EntryForm({ slug, items, units, locations, defaultLocation }: {
   const [quantity, setQuantity] = useState("");
   const [unit, setUnit] = useState("");
   const [cost, setCost] = useState("");
+  const [selling, setSelling] = useState("");
   const [category, setCategory] = useState("");
   const [colour, setColour] = useState("");
   const [pending, start] = useTransition();
@@ -67,6 +69,10 @@ export function EntryForm({ slug, items, units, locations, defaultLocation }: {
     e.preventDefault();
     if (!picked && !creating) return toast.error("Choose an item first.");
     if (creating && !query.trim()) return toast.error("Type the name of the new item.");
+    if (creating && !category) return toast.error("Choose the category.");
+    if (creating && !colour.trim()) return toast.error("Enter the colour.");
+    if (!cost.trim()) return toast.error("Enter what one unit cost the business.");
+    if (picked?.unpriced && !selling.trim()) return toast.error("Enter the selling price.");
     start(async () => {
       const r = await addEntry(slug, {
         ...(picked?.id
@@ -74,11 +80,11 @@ export function EntryForm({ slug, items, units, locations, defaultLocation }: {
           : picked
             ? { code: picked.code, name: picked.name, kind: picked.kind as "raw_material" | "packaging", base_unit: picked.base_unit }
             : { name: query.trim(), kind: newKind as "raw_material" | "packaging", base_unit: newBase, category, colour }),
-        location_id: location, quantity, unit: chosenUnit, cost,
+        location_id: location, quantity, unit: chosenUnit, cost, selling_price: picked?.unpriced ? selling : undefined,
       });
       if (!r.ok) return void toast.error(r.message);
       toast.success(r.message);
-      setPicked(null); setCreating(false); setQuery(""); setQuantity(""); setCost(""); setCategory(""); setColour("");
+      setPicked(null); setCreating(false); setQuery(""); setQuantity(""); setCost(""); setSelling(""); setCategory(""); setColour("");
       setTimeout(() => searchRef.current?.focus(), 0);
     });
   }
@@ -140,7 +146,7 @@ export function EntryForm({ slug, items, units, locations, defaultLocation }: {
               <div className="flex flex-col gap-4 rounded-[var(--radius-card)] border border-line bg-surface p-4">
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field label="Type" htmlFor="entry-kind">
-                    <Select id="entry-kind" value={newKind} onChange={(e) => setNewKind(e.target.value)}>
+                    <Select id="entry-kind" value={newKind} onChange={(e) => { setNewKind(e.target.value); setCategory(""); }}>
                       <option value="raw_material">Material (fabric, lining, thread, zips…)</option>
                       <option value="packaging">Packaging (bags, labels, boxes…)</option>
                     </Select>
@@ -150,11 +156,14 @@ export function EntryForm({ slug, items, units, locations, defaultLocation }: {
                       {units.map((u) => <option key={u.code} value={u.code}>{u.name} ({u.code})</option>)}
                     </Select>
                   </Field>
-                  <Field label="Category" htmlFor="entry-category" optional>
-                    <Input id="entry-category" value={category} onChange={(e) => setCategory(e.target.value)} placeholder="Thread, lining, zips…" />
+                  <Field label="Category" htmlFor="entry-category" hint={categoriesFor(newKind).find((c) => c.name === category)?.hint}>
+                    <Select id="entry-category" value={category} onChange={(e) => setCategory(e.target.value)}>
+                      <option value="">Choose a category</option>
+                      {categoriesFor(newKind).map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
+                    </Select>
                   </Field>
-                  <Field label="Colour" htmlFor="entry-colour" optional>
-                    <Input id="entry-colour" value={colour} onChange={(e) => setColour(e.target.value)} />
+                  <Field label="Colour" htmlFor="entry-colour" hint="“Assorted” or “Clear” if it has no single colour.">
+                    <Input id="entry-colour" value={colour} onChange={(e) => setColour(e.target.value)} placeholder="e.g. Navy" />
                   </Field>
                 </div>
                 <button type="button" onClick={() => setCreating(false)} className="min-h-11 self-start text-sm font-medium text-gold-ink underline underline-offset-4">
@@ -181,10 +190,14 @@ export function EntryForm({ slug, items, units, locations, defaultLocation }: {
             {locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
           </Select>
         </Field>
-        <Field label={`Cost per ${chosenUnit || "unit"} (₦)`} htmlFor="entry-cost" optional
-          hint="What one unit cost the business. Leave blank if you don't know: the stock is marked “Cost missing” until an owner adds it.">
+        <Field label={`Cost per ${chosenUnit || "unit"} (₦)`} htmlFor="entry-cost" hint="What one unit cost the business.">
           <Input id="entry-cost" inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} placeholder="e.g. 2500" />
         </Field>
+        {picked?.unpriced && (
+          <Field label="Selling price each (₦)" htmlFor="entry-selling" hint={`${picked.name} has no selling price yet. An owner can change it later.`}>
+            <Input id="entry-selling" inputMode="decimal" value={selling} onChange={(e) => setSelling(e.target.value)} placeholder="e.g. 45000" />
+          </Field>
+        )}
         <Button type="submit" size="lg" block disabled={pending}>{pending ? "Adding…" : "Add to my list"}</Button>
       </form>
     </Card>

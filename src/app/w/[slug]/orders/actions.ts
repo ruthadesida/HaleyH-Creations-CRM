@@ -97,6 +97,43 @@ export async function createOrder(slug: string, input: z.input<typeof orderSchem
   redirect(`/w/${slug}/orders/${id}?quote=1`);
 }
 
+const editSchema = orderSchema.pick({
+  promised_date: true, discount: true, delivery_fee: true, delivery_method: true, delivery_address: true, delivery_city: true,
+  delivery_state: true, delivery_instructions: true, internal_notes: true,
+}).extend({
+  lines: z.array(orderSchema.shape.lines.element.extend({ id: uuid.optional() })).min(1, "An order needs at least one item.").max(100),
+});
+
+/** Changes an order that hasn't gone out yet. On a confirmed order the database keeps stock and production in step. */
+export async function editOrder(slug: string, id: string, input: z.input<typeof editSchema>): Promise<Result> {
+  await authorize(slug, can.office);
+  if (!uuid.safeParse(id).success) return bad();
+  const parsed = editSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Check the form." };
+  const o = parsed.data;
+  const discount = money(o.discount);
+  const fee = money(o.delivery_fee);
+  if (discount === null || fee === null) return { ok: false, message: "Enter discount and delivery like 5000, or leave them blank." };
+  const items = [];
+  for (const [i, l] of o.lines.entries()) {
+    const price = parseMoneyInput(l.price);
+    if (price === null) return { ok: false, message: `Line ${i + 1}: enter the price like 45000.` };
+    items.push({
+      id: l.id ?? "", description: l.description, variant_id: l.variant || "", size: l.size ?? "", colour: l.colour ?? "",
+      quantity: Number(l.quantity), unit_price_minor: price, item_type: l.item_type,
+    });
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("edit_order", {
+    p_order: id, p_items: items, p_promised_date: orNull(o.promised_date), p_discount_minor: discount, p_delivery_fee_minor: fee,
+    p_delivery_method: (o.delivery_method || null) as unknown as "home_delivery",
+    p_delivery_address: orNull(o.delivery_address), p_delivery_city: orNull(o.delivery_city), p_delivery_state: orNull(o.delivery_state),
+    p_delivery_instructions: orNull(o.delivery_instructions), p_internal_notes: orNull(o.internal_notes),
+  });
+  if (error) return { ok: false, message: friendlyDbError(error) };
+  redirect(`/w/${slug}/orders/${id}?edited=1`);
+}
+
 /* -------------------------------- Lifecycle -------------------------------- */
 
 export async function confirmOrder(slug: string, id: string): Promise<Result> {

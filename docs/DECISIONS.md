@@ -110,3 +110,11 @@ Newest first. Each entry: what was decided, and why.
 - **2026-12-10 Anyone on the staff may count any stock; control is approval plus an audit trail.** The owner asked not to restrict counting by role "in case someone is off": production usually counts materials and the front office finished goods, but either can cover. Every list records who entered it and the owner who approved it, and nothing becomes stock until an owner approves. Costs stay optional (blank = unknown, never ₦0); selling prices stay owner-only, so staff may add products unpriced.
 - **2026-12-10 One photo set and one measurement sheet per order, visible to production through the job.** Simpler for the front office than per-line sheets; production needs them to make the item but still sees no customer details or prices.
 - **2026-12-10 Nobody changes their own role or access.** An owner demoted themselves by mistake and lost Settings. Role and access changes to your own membership now need another owner; invitations never lower an active owner.
+
+## 2026-12-13 Orders can be edited after confirming; prices are required for stock
+
+- **Owner:** staff must be able to edit an order after entering it and cancel it when needed. Confirmed orders were fixed ("cancel and re-enter"). Now Edit order works until anything is dispatched, and stock and production follow the edit in the same transaction. Work already done is never thrown away: removing an item already made is refused.
+- **Owner:** each production job shows material prices and the cost of each item produced. Shown as **estimates** (planned materials at entered or average prices + labour + other); the stock ledger keeps valuing issues at moving average, so the books are unchanged.
+- **Owner:** "Both should not be optional" for what is already in store: cost and selling price are required when counting stock and when adding a product. Because front office and production staff add products and count stock, they may enter a product's **first** prices; after that only owners change prices, as before. Staff who can't see costs still can't read them back.
+- **Owner:** materials get a category from a fashion list (zips under Zips & fasteners, lining under Linings & interfacing), a required colour and price, and a code made from the category.
+

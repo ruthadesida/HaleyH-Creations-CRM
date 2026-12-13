@@ -15,6 +15,8 @@ import { PAYMENT_METHOD_LABEL, REPAIR_STATUS, type RepairStatus } from "@/lib/la
 import { formatMoney } from "@/lib/money";
 import { createClient } from "@/lib/supabase/server";
 import { REPAIR_TEMPLATES } from "@/lib/templates";
+import { loadRepairMedia } from "@/lib/order-media";
+import { OrderMedia } from "../../orders/[id]/order-media";
 import { setRepairStatus, voidRepairPayment } from "../actions";
 import { AssignMaker, EditRepairSheet, RepairPaymentSheet } from "../repair-forms";
 
@@ -53,6 +55,7 @@ async function Repair({ params }: PageProps<"/w/[slug]/repairs/[id]">) {
     const r = (data ?? []).find((x) => x.id === id);
     if (!r) notFound();
     const s = REPAIR_STATUS[r.status as RepairStatus];
+    const media = await loadRepairMedia(business.id, r.id, business.timezone);
     return (
       <>
         <BackLink href={`${base}/repairs`}>Repairs</BackLink>
@@ -69,6 +72,7 @@ async function Repair({ params }: PageProps<"/w/[slug]/repairs/[id]">) {
         <div className="flex max-w-2xl flex-col gap-6">
           <Card className="p-4 sm:p-5"><p className="text-sm text-muted">What needs fixing</p><p className="mt-1 whitespace-pre-line">{r.problem}</p></Card>
           <Card className="p-4 sm:p-5"><AssignMaker slug={slug} id={r.id} makers={makers ?? []} current={r.maker_id} canAddMakers /></Card>
+          <OrderMedia kind="repair" slug={slug} orderId={r.id} photos={media.photos} measurements={media.measurements} editable={false} />
         </div>
       </>
     );
@@ -79,6 +83,7 @@ async function Repair({ params }: PageProps<"/w/[slug]/repairs/[id]">) {
   if (!r) notFound();
   const { data: payments } = await supabase.from("repair_payments")
     .select("id, kind, amount_minor, paid_on, method, reference, voided_at, void_reason").eq("repair_id", id).order("paid_on", { ascending: false });
+  const media = await loadRepairMedia(business.id, id, business.timezone);
   const status = r.status as RepairStatus;
   const s = REPAIR_STATUS[status];
   const open = status !== "collected" && status !== "cancelled";
@@ -90,7 +95,7 @@ async function Repair({ params }: PageProps<"/w/[slug]/repairs/[id]">) {
 
   return (
     <>
-      <ToastOnParam messages={{ created: "Repair saved." }} />
+      <ToastOnParam messages={{ created: "Repair saved. Add photos and measurements below." }} />
       <BackLink href={`${base}/repairs`}>Repairs</BackLink>
       <header className="mb-6 flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-3">
@@ -149,6 +154,8 @@ async function Repair({ params }: PageProps<"/w/[slug]/repairs/[id]">) {
               </dl>
             </Card>
           </section>
+          <OrderMedia kind="repair" slug={slug} orderId={id} photos={media.photos} measurements={media.measurements}
+            editable={status !== "cancelled"} />
           {open && (
             <section>
               <SectionTitle>Assign</SectionTitle>

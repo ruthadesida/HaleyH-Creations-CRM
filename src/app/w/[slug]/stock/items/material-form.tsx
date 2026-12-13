@@ -1,9 +1,10 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, FormError, Input, Select, Textarea } from "@/components/ui/field";
 import type { ActionState } from "@/lib/action-state";
+import { categoriesFor, categoryPrefix, MATERIAL_CATEGORY_NAMES } from "@/lib/material-categories";
 
 type Option = { id: string; name: string };
 type Unit = { code: string; name: string; dimension: string };
@@ -21,33 +22,56 @@ export function MaterialForm({ action, defaults = {}, units, suppliers, location
   const v = (k: string) => state.values?.[k] ?? (defaults[k] === null || defaults[k] === undefined ? "" : String(defaults[k]));
   const err = (k: string) => state.fieldErrors?.[k];
   const inv = (k: string) => (err(k) ? { "aria-invalid": true as const } : {});
+  const [kind, setKind] = useState(v("kind") || "raw_material");
+  const [category, setCategory] = useState(v("category"));
+  const [baseUnit, setBaseUnit] = useState(v("base_unit") || "m");
+  const choices = categoriesFor(kind);
+  // An older item may have a category from before the list: keep showing it until it is changed.
+  const legacy = category && !MATERIAL_CATEGORY_NAMES.includes(category) ? category : null;
 
   return (
     <form action={formAction} className="flex flex-col gap-6" noValidate>
       <FormError message={state.message} />
       <div className="grid gap-5 sm:grid-cols-2">
         <Field label="Type" htmlFor="kind">
-          <Select id="kind" name="kind" defaultValue={v("kind") || "raw_material"} disabled={editing}>
+          <Select id="kind" name="kind" value={kind} disabled={editing}
+            onChange={(e) => { setKind(e.target.value); if (!categoriesFor(e.target.value).some((c) => c.name === category)) setCategory(""); }}>
             <option value="raw_material">Raw material (fabric, leather, zips, soles…)</option>
             <option value="packaging">Packaging &amp; consumables (bags, labels, boxes…)</option>
           </Select>
           {editing && <input type="hidden" name="kind" value={v("kind")} />}
         </Field>
-        <Field label="Code" htmlFor="code" error={err("code")} hint="Unique, e.g. FAB-001. Used in imports.">
-          <Input id="code" name="code" defaultValue={v("code")} autoCapitalize="characters" {...inv("code")} />
+        <Field label="Category" htmlFor="category" error={err("category")}
+          hint={choices.find((c) => c.name === category)?.hint ?? "Zips go under Zips & fasteners; lining under Linings & interfacing."}>
+          <Select id="category" name="category" value={category} onChange={(e) => setCategory(e.target.value)} {...inv("category")}>
+            <option value="">Choose a category</option>
+            {legacy && <option value={legacy}>{legacy} (old category: choose a new one)</option>}
+            {choices.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
+          </Select>
         </Field>
       </div>
       <Field label="Name" htmlFor="name" error={err("name")}>
         <Input id="name" name="name" defaultValue={v("name")} placeholder="e.g. Blue Ankara print, 6 yd" {...inv("name")} />
       </Field>
       <div className="grid gap-5 sm:grid-cols-2">
-        <Field label="Category" htmlFor="category" optional>
-          <Input id="category" name="category" defaultValue={v("category")} placeholder="Fabric, lining, hardware…" />
+        <Field label="Colour" htmlFor="colour" error={err("colour")} hint="Write “Assorted” or “Clear” if it has no single colour.">
+          <Input id="colour" name="colour" defaultValue={v("colour")} placeholder="e.g. Navy" {...inv("colour")} />
         </Field>
-        <Field label="Colour" htmlFor="colour" optional>
-          <Input id="colour" name="colour" defaultValue={v("colour")} />
-        </Field>
+        {editing ? (
+          <Field label="Code" htmlFor="code" error={err("code")} hint="Used in imports and on labels.">
+            <Input id="code" name="code" defaultValue={v("code")} autoCapitalize="characters" {...inv("code")} />
+          </Field>
+        ) : (
+          <div className="flex flex-col gap-1">
+            <p className="font-medium">Code</p>
+            <p className="text-muted">Made for you when you save, from the category: <span className="tabular font-medium text-ink">{categoryPrefix(category)}-001</span>, <span className="tabular font-medium text-ink">{categoryPrefix(category)}-002</span> and so on.</p>
+          </div>
+        )}
       </div>
+      <Field label={`Price per ${baseUnit} (₦)`} htmlFor="price" error={err("price")}
+        hint={editing ? "What you pay for one unit. Leave blank to keep the current price." : "What you pay for one unit. Used to cost production until stock is received at a real cost."}>
+        <Input id="price" name="price" inputMode="decimal" defaultValue={v("price")} placeholder="e.g. 1500" {...inv("price")} />
+      </Field>
       <Field label="Specifications" htmlFor="specs" optional>
         <Textarea id="specs" name="specs" rows={2} defaultValue={v("specs")} placeholder="Width, weight, finish, size…" />
       </Field>
@@ -56,7 +80,7 @@ export function MaterialForm({ action, defaults = {}, units, suppliers, location
         <legend className="px-1 font-medium">Units</legend>
         <Field label="Counted in (base unit)" htmlFor="base_unit" error={err("base_unit")}
           hint={editing ? "The base unit can't change once an item exists, so quantities stay consistent." : "All stock of this item is stored in this unit. Yards convert to metres automatically; pieces never mix with metres."}>
-          <Select id="base_unit" name="base_unit" defaultValue={v("base_unit") || "m"} disabled={editing}>
+          <Select id="base_unit" name="base_unit" value={baseUnit} onChange={(e) => setBaseUnit(e.target.value)} disabled={editing}>
             {units.map((u) => <option key={u.code} value={u.code}>{u.name} ({u.code})</option>)}
           </Select>
           {editing && <input type="hidden" name="base_unit" value={v("base_unit")} />}

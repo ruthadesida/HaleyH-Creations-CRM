@@ -9,6 +9,7 @@ import { MakerHint } from "@/components/maker-hint";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { PAYMENT_METHOD_LABEL } from "@/lib/labels";
+import { formatMoney } from "@/lib/money";
 import { type UnitRow, unitOptions } from "@/lib/units";
 import { approveFee, assignMaker, issueMaterials, moveForMaker, recordMakerPayment, recordQc, returnMaterials, setJobCosts, setJobMaterials } from "../actions";
 
@@ -160,22 +161,35 @@ export function QcSheet({ slug, jobId, checklist, remaining, locations, defaultL
 }
 
 type PlanItem = { id: string; name: string; code: string; kind?: string; base_unit: string; purchase_unit: string | null };
-type PlanRow = { key: number; item: string; qty: string; unit: string };
+type PlanRow = { key: number; item: string; qty: string; unit: string; price: string };
 
 /** Pick one or more materials from stock for this job, each with how much the whole job needs. */
-export function PlanSheet({ slug, jobId, items, units, trigger }: {
+export function PlanSheet({ slug, jobId, items, units, trigger, prices, currency = "NGN" }: {
   slug: string; jobId: string; trigger?: Trigger; items: PlanItem[]; units: UnitRow[];
+  /** Kobo per base unit for each material, for those who may see costs (then a price is asked for each line). */
+  prices?: Record<string, number | null>;
+  currency?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const [rows, setRows] = useState<PlanRow[]>([{ key: 0, item: "", qty: "", unit: "" }]);
+  const [rows, setRows] = useState<PlanRow[]>([{ key: 0, item: "", qty: "", unit: "", price: "" }]);
   const [next, setNext] = useState(1);
   const [pending, start] = useTransition();
   const byId = new Map(items.map((i) => [i.id, i]));
   const raw = items.filter((i) => i.kind !== "packaging");
   const packaging = items.filter((i) => i.kind === "packaging");
   const update = (key: number, patch: Partial<PlanRow>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
-  const reset = () => { setRows([{ key: 0, item: "", qty: "", unit: "" }]); setNext(1); };
+  const reset = () => { setRows([{ key: 0, item: "", qty: "", unit: "", price: "" }]); setNext(1); };
   const filled = rows.filter((r) => r.item);
+  const priced = prices !== undefined;
+  const naira = (kobo: number | null | undefined) => (kobo ? String(Math.round(kobo) / 100) : "");
+  const lineTotal = (r: PlanRow) => {
+    const it = byId.get(r.item);
+    const q = Number(r.qty.replace(/,/g, "")), pr = Number(r.price.replace(/[₦,\s]/g, ""));
+    if (!it || !q || !pr || (r.unit && r.unit !== it.base_unit)) return null;
+    return Math.round(q * pr * 100);
+  };
+  const totals = filled.map(lineTotal);
+  const sum = totals.every((t) => t !== null) && totals.length ? totals.reduce<number>((a, b) => a + (b ?? 0), 0) : null;
   const option = (i: PlanItem) => <option key={i.id} value={i.id}>{i.name} ({i.code})</option>;
 
   return (
@@ -186,8 +200,11 @@ export function PlanSheet({ slug, jobId, items, units, trigger }: {
       <Sheet title="Add materials">
         <form className="flex flex-col gap-4" noValidate onSubmit={(e) => {
           e.preventDefault();
+          if (priced && filled.some((x) => !x.price.trim())) { toast.error("Enter the price of each material."); return; }
           start(async () => {
-            const r = await setJobMaterials(slug, jobId, filled.map((x) => ({ item: x.item, qty: x.qty, unit: x.unit || unitOptions(byId.get(x.item), units)[0] || "" })));
+            const r = await setJobMaterials(slug, jobId, filled.map((x) => ({
+              item: x.item, qty: x.qty, unit: x.unit || unitOptions(byId.get(x.item), units)[0] || "", ...(priced ? { price: x.price } : {}),
+            })));
             (r.ok ? toast.success : toast.error)(r.message);
             if (r.ok) { setOpen(false); reset(); }
           });
@@ -200,7 +217,7 @@ export function PlanSheet({ slug, jobId, items, units, trigger }: {
                 <li key={r.key} className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-line p-3">
                   <div className="flex items-end gap-2">
                     <Field label={`Material ${n + 1}`} htmlFor={`plan-item-${r.key}`} className="min-w-0 flex-1">
-                      <Select id={`plan-item-${r.key}`} value={r.item} onChange={(e) => update(r.key, { item: e.target.value, unit: "" })}>
+                      <Select id={`plan-item-${r.key}`} value={r.item} onChange={(e) => update(r.key, { item: e.target.value, unit: "", price: naira(prices?.[e.target.value]) })}>
                         <option value="">Choose a material</option>
                         {packaging.length > 0 ? (
                           <>
@@ -225,13 +242,23 @@ export function PlanSheet({ slug, jobId, items, units, trigger }: {
                       </Select>
                     </Field>
                   </div>
+                  {priced && (
+                    <Field label={`Price per ${byId.get(r.item)?.base_unit ?? "unit"} (₦)`} htmlFor={`plan-price-${r.key}`}
+                      hint={lineTotal(r) !== null ? `For this job: ${formatMoney(lineTotal(r)!, currency)}` : r.item && !prices?.[r.item] ? "No price on record yet: enter what you pay." : undefined}>
+                      <Input id={`plan-price-${r.key}`} inputMode="decimal" value={r.price} disabled={!r.item}
+                        onChange={(e) => update(r.key, { price: e.target.value })} placeholder="e.g. 1500" />
+                    </Field>
+                  )}
                 </li>
               );
             })}
           </ol>
-          <Button variant="secondary" onClick={() => { setRows((rs) => [...rs, { key: next, item: "", qty: "", unit: "" }]); setNext((k) => k + 1); }}>
+          <Button variant="secondary" onClick={() => { setRows((rs) => [...rs, { key: next, item: "", qty: "", unit: "", price: "" }]); setNext((k) => k + 1); }}>
             <Plus aria-hidden /> Add another material
           </Button>
+          {priced && sum !== null && sum > 0 && (
+            <p className="flex items-baseline justify-between"><span className="text-muted">Materials for this job</span><span className="font-display text-xl tabular">{formatMoney(sum, currency)}</span></p>
+          )}
           <Button type="submit" size="lg" block disabled={pending || filled.length === 0}>
             {pending ? "Saving…" : filled.length > 1 ? `Save ${filled.length} materials` : "Save material"}
           </Button>

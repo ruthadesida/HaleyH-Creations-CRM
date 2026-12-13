@@ -22,7 +22,12 @@ export async function saveMaterial(slug: string, id: string | null, _prev: Actio
   const parsed = materialSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error), values };
   const supabase = await createClient();
-  const { kind, base_unit, ...editable } = parsed.data;
+  const { kind, base_unit, price: priceText, ...rest } = parsed.data;
+  const price = priceText ? parseMoneyInput(priceText) : null;
+  if (priceText && price === null) return { fieldErrors: { price: "Enter the price like 1500." }, values };
+  if (!id && price === null) return { fieldErrors: { price: "Enter what you pay for one unit." }, values };
+  if (id && !rest.code) return { fieldErrors: { code: "Give the item a code." }, values };
+  const editable = { ...rest, code: rest.code ?? "", ...(price !== null ? { list_cost: price } : {}) };
   if (id) {
     // Kind and base unit can't change once stock may exist in that unit.
     const { error } = await supabase.from("stock_items").update(editable).eq("id", id).eq("business_id", business.id);
@@ -124,12 +129,11 @@ export async function saveSupplier(slug: string, id: string | null, _prev: Actio
 /* ------------------------------ Products ------------------------------ */
 
 export async function createProduct(slug: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
-  const { business, role } = await authorize(slug, can.countStock);
-  const owner = can.manage(role);
+  const { business } = await authorize(slug, can.countStock);
   const values = formValues(formData);
-  // Selling price: optional, owners only (other staff add products unpriced; 0 = "No price").
-  const priceText = owner ? String(formData.get("price") ?? "").trim() : "";
-  const price = priceText ? parseMoneyInput(priceText) : 0;
+  // Both prices are required for a new product (owner decision 2026-12-13); afterwards only owners change them.
+  const price = parseMoneyInput(String(formData.get("price") ?? ""));
+  const cost = parseMoneyInput(String(formData.get("cost") ?? ""));
   const parsed = productSchema.safeParse({
     ...Object.fromEntries(formData),
     sizes: listInput(formData.get("sizes")),
@@ -137,16 +141,15 @@ export async function createProduct(slug: string, _prev: ActionState, formData: 
     lengths: listInput(formData.get("lengths")),
   });
   if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error), values };
-  if (price === null) return { fieldErrors: { price: "Enter a selling price like 45000, or leave it blank." }, values };
-  const costText = owner ? String(formData.get("cost") ?? "").trim() : "";
-  const cost = costText ? parseMoneyInput(costText) : null;
-  if (costText && cost === null) return { fieldErrors: { cost: "Enter the cost price like 20000, or leave it blank." }, values };
+  if (!price || cost === null) {
+    return { fieldErrors: { ...(!price ? { price: "Enter the selling price, like 45000." } : {}), ...(cost === null ? { cost: "Enter what one costs you, like 20000." } : {}) }, values };
+  }
   const p = parsed.data;
 
   const supabase = await createClient();
   const { data: product, error } = await supabase.from("products").insert({
     business_id: business.id, name: p.name, category: p.category, description: p.description,
-    base_price_minor: price, default_item_type: p.default_item_type,
+    base_price_minor: 0, default_item_type: p.default_item_type,
   }).select("id").single();
   if (error) return { message: friendlyDbError(error), values };
 
@@ -156,7 +159,7 @@ export async function createProduct(slug: string, _prev: ActionState, formData: 
   const lengths = p.lengths.length ? p.lengths : [null];
   const variants = sizes.flatMap((size) => colours.flatMap((colour) => lengths.map((length) => ({
     business_id: business.id, product_id: product.id, size, colour, length,
-    sku: makeSku(p.sku_prefix, [size, colour, length]), price_minor: owner && price > 0 ? price : null,
+    sku: makeSku(p.sku_prefix, [size, colour, length]), price_minor: null,
   }))));
   if (variants.length > 200) return { message: "That's more than 200 variants. Add fewer sizes or colours at once.", values };
   const { error: vError } = await supabase.from("product_variants").insert(variants);
@@ -168,10 +171,8 @@ export async function createProduct(slug: string, _prev: ActionState, formData: 
       values,
     };
   }
-  if (cost !== null) {
-    const { error: cError } = await supabase.rpc("set_product_cost", { p_product: product.id, p_variant: orNull(""), p_cost_minor: cost });
-    if (cError) return { message: `The product was created, but its cost price wasn't saved: ${friendlyDbError(cError)}`, values };
-  }
+  const { error: cError } = await supabase.rpc("set_new_product_prices", { p_product: product.id, p_price_minor: price, p_cost_minor: cost });
+  if (cError) return { message: `The product was created, but its prices weren't saved: ${friendlyDbError(cError)}`, values };
   redirect(`/w/${slug}/stock/products/${product.id}?created=1`);
 }
 

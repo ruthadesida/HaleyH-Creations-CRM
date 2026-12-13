@@ -64,6 +64,7 @@ export function NewRepairForm({ slug, customer, makers, today, canAddMakers }: {
       <Field label="Notes" htmlFor="notes" optional>
         <Textarea id="notes" name="notes" rows={2} defaultValue={v("notes")} />
       </Field>
+      <p className="text-sm text-muted">After saving, add photos of the item and the customer&rsquo;s measurements on the repair&rsquo;s page.</p>
       <Button type="submit" size="lg" block disabled={pending}>{pending ? "Saving…" : "Save repair"}</Button>
     </form>
   );
