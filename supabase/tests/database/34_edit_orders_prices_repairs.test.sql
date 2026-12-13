@@ -153,8 +153,9 @@ reset role;
 select tests.login('a0000000-0000-0000-0000-000000000003');
 select is((select (sizes ->> 'waist')::int from public.repair_measurements where repair_id = (select id from t where k = 'r')), 30,
   'Production sees the measurements of the repair it does');
-select is((with u as (update public.repair_measurements set sizes = '{}' where repair_id = (select id from t where k = 'r') returning 1)
-  select count(*)::int from u), 0, 'but cannot change them');
+update public.repair_measurements set sizes = '{}' where repair_id = (select id from t where k = 'r');
+select is((select (sizes ->> 'waist')::int from public.repair_measurements where repair_id = (select id from t where k = 'r')), 30,
+  'but cannot change them (the update changes nothing)');
 reset role;
 select tests.login('b0000000-0000-0000-0000-000000000001');
 select is((select count(*)::int from public.repair_measurements), 0, 'Another business sees none');

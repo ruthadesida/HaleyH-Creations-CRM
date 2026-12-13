@@ -288,8 +288,11 @@ async function Job({ params }: PageProps<"/w/[slug]/production/[id]">) {
                   <Detail label="Maker labour"><Money minor={Math.round(Number(costs.labour_cost))} currency={business.currency} /></Detail>
                   {Number(costs.other_cost) > 0 && <Detail label="Other direct costs"><Money minor={Math.round(Number(costs.other_cost))} currency={business.currency} /></Detail>}
                   <Detail label="Estimated cost of the job"><Money minor={Math.round(estimate)} currency={business.currency} className="font-medium" /></Detail>
-                  <Detail label={`Estimated cost per item (${Number(job.planned_qty)} planned)`}><Money minor={Math.round(perItem)} currency={business.currency} className="font-display text-2xl" /></Detail>
                 </dl>
+                <div className="flex flex-col gap-0.5 border-t border-line py-3">
+                  <p className="text-muted">Estimated cost per item ({Number(job.planned_qty)} planned)</p>
+                  <Money minor={Math.round(perItem)} currency={business.currency} className="font-display text-2xl" />
+                </div>
                 {unpricedMats.length > 0 && <p className="pb-3 text-sm text-warn">Estimated: {unpricedMats.map((r) => r.name).join(", ")} {unpricedMats.length === 1 ? "has" : "have"} no price yet. Add it with Add more materials.</p>}
               </Card>
               <p className="mb-1 text-sm text-muted">Actual, from the stock records</p>
