@@ -115,6 +115,30 @@ test("staff count stock and add order photos; the owner approves; production see
     await ownerPage.context().close();
   });
 
+  await test.step("adding a material with how many you have puts it on the stock list (owner report 2026-12-13)", async () => {
+    const pmPage = await newUserPage(browser);
+    await signIn(pmPage, pm, `/w/${business.slug}/stock/items/new`);
+    await pmPage.getByLabel("Category").selectOption({ label: "Threads" });
+    await pmPage.getByLabel("Name").fill("Orange thread");
+    await pmPage.getByLabel("Colour").fill("Orange");
+    await pmPage.getByLabel("Counted in (base unit)").selectOption("pc");
+    await pmPage.getByLabel(/^Price per pc/).fill("200");
+    await expect(pmPage.getByLabel("Pack it comes in")).toBeVisible();
+    await pmPage.getByLabel("How many pc do you have?").fill("25");
+    await pmPage.getByRole("button", { name: "Save item" }).click();
+    // It lands on the stock list, ready to send to an owner.
+    await expect(pmPage).toHaveURL(/\/stock\/opening\/add/);
+    await expect(pmPage.getByText("Orange thread").first()).toBeVisible();
+    const { data: line } = await admin().from("opening_batch_lines").select("quantity, stock_items!inner(name)")
+      .eq("business_id", business.id).eq("stock_items.name", "Orange thread").single();
+    expect(Number(line?.quantity)).toBe(25);
+    const { data: item } = await admin().from("stock_items").select("id").eq("business_id", business.id).eq("name", "Orange thread").single();
+    await pmPage.goto(`/w/${business.slug}/stock/items/${item!.id}`);
+    await expect(pmPage.getByText(/counted and waiting on a stock list/)).toBeVisible();
+    await expect(pmPage.getByText(/hasn.t been sent yet/)).toBeVisible();
+    await pmPage.context().close();
+  });
+
   await test.step("the front office adds a photo and measurements to the order", async () => {
     // Browser errors, printed if the upload fails, so CI says why.
     const errors: string[] = [];

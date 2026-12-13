@@ -86,14 +86,31 @@ export function MaterialForm({ action, defaults = {}, units, suppliers, location
           {editing && <input type="hidden" name="base_unit" value={v("base_unit")} />}
         </Field>
         <div className="grid gap-5 sm:grid-cols-2">
-          <Field label="Bought by the…" htmlFor="purchase_unit" optional hint="e.g. roll, box, cone">
-            <Input id="purchase_unit" name="purchase_unit" defaultValue={v("purchase_unit")} />
+          <Field label="Pack it comes in" htmlFor="purchase_unit" optional hint="Only if you buy it in packs, like a roll, box or cone. Not how many you have.">
+            <Input id="purchase_unit" name="purchase_unit" defaultValue={v("purchase_unit")} placeholder="e.g. roll" />
           </Field>
-          <Field label="…which contains (base units)" htmlFor="purchase_factor" error={err("purchase_factor")} optional>
+          <Field label={`${baseUnit} in one pack`} htmlFor="purchase_factor" error={err("purchase_factor")} optional>
             <Input id="purchase_factor" name="purchase_factor" inputMode="decimal" defaultValue={v("purchase_factor")} placeholder="e.g. 50" {...inv("purchase_factor")} />
           </Field>
         </div>
       </fieldset>
+
+      {!editing && (
+        <fieldset className="flex flex-col gap-5 rounded-[var(--radius-card)] border border-line bg-surface p-4">
+          <legend className="px-1 font-medium">Stock you have now</legend>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field label={`How many ${baseUnit} do you have?`} htmlFor="opening_qty" error={err("opening_qty")} optional
+              hint="Leave empty if you have none yet. It goes on your stock list and counts once an owner approves the list.">
+              <Input id="opening_qty" name="opening_qty" inputMode="decimal" defaultValue={v("opening_qty")} placeholder="e.g. 25" {...inv("opening_qty")} />
+            </Field>
+            <Field label="Where is it kept?" htmlFor="opening_location" error={err("opening_location")} optional hint="Needed if you enter how many.">
+              <Select id="opening_location" name="opening_location" defaultValue={v("opening_location") || locations[0]?.id} {...inv("opening_location")}>
+                {locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+              </Select>
+            </Field>
+          </div>
+        </fieldset>
+      )}
 
       <div className="grid gap-5 sm:grid-cols-3">
         <Field label="Usual supplier" htmlFor="default_supplier_id" optional>

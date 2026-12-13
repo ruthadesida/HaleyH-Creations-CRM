@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { BackLink } from "@/components/back-link";
+import { ToastOnParam } from "@/components/toast-on-param";
 import { Card, PageHeader } from "@/components/ui/bits";
 import { can, pageWorkspace } from "@/lib/dal";
 import { formatDate } from "@/lib/dates";
@@ -13,8 +14,9 @@ import { MyList } from "./my-list";
 export const metadata: Metadata = { title: "Add opening stock" };
 
 
-async function Entry({ params }: PageProps<"/w/[slug]/stock/opening/add">) {
+async function Entry({ params, searchParams }: PageProps<"/w/[slug]/stock/opening/add">) {
   const { slug } = await params;
+  const { item: startItem } = await searchParams;
   const { business, role, user } = await pageWorkspace(slug, can.countStock);
   const supabase = await createClient();
   const [{ data: b }, locations, { data: units }, { data: items }, { data: batch }, { data: unpriced }] = await Promise.all([
@@ -64,6 +66,7 @@ async function Entry({ params }: PageProps<"/w/[slug]/stock/opening/add">) {
 
   return (
     <>
+      <ToastOnParam messages={{ listed: "Item saved and added to your list below. Send the list when you've finished counting." }} />
       <p className="mb-5 text-muted">
         Count what you have now. It will be dated <strong className="text-ink">{formatDate(b.cutover_date)}</strong> (the cutover date) and
         counts as stock only after an owner approves your list. Enter what each unit cost the business, and for a product with no selling price yet, what it sells for.
@@ -74,6 +77,7 @@ async function Entry({ params }: PageProps<"/w/[slug]/stock/opening/add">) {
         units={units ?? []}
         locations={usable.map((l) => ({ id: l.id, name: l.name }))}
         defaultLocation={defaultLocation}
+        initialItemId={typeof startItem === "string" ? startItem : undefined}
       />
       <MyList
         slug={slug}

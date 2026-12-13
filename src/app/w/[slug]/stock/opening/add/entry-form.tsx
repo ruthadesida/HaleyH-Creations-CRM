@@ -15,21 +15,23 @@ type Unit = { code: string; name: string; dimension: string };
 
 const KIND_LABEL: Record<string, string> = { raw_material: "Material", packaging: "Packaging", finished_good: "Product" };
 
-export function EntryForm({ slug, items, units, locations, defaultLocation }: {
+export function EntryForm({ slug, items, units, locations, defaultLocation, initialItemId }: {
   slug: string;
   items: EntryItem[];
   units: Unit[];
   locations: { id: string; name: string }[];
   defaultLocation: string;
+  initialItemId?: string;
 }) {
   const [query, setQuery] = useState("");
-  const [picked, setPicked] = useState<EntryItem | null>(null);
+  // Opened from an item's page ("Add the stock you have"): start with that item chosen.
+  const [picked, setPicked] = useState<EntryItem | null>(() => items.find((i) => i.id && i.id === initialItemId) ?? null);
   const [creating, setCreating] = useState(false);
   const [newKind, setNewKind] = useState("raw_material");
   const [newBase, setNewBase] = useState("m");
   const [location, setLocation] = useState(defaultLocation);
   const [quantity, setQuantity] = useState("");
-  const [unit, setUnit] = useState("");
+  const [unit, setUnit] = useState(() => items.find((i) => i.id && i.id === initialItemId)?.base_unit ?? "");
   const [cost, setCost] = useState("");
   const [selling, setSelling] = useState("");
   const [category, setCategory] = useState("");

@@ -4,6 +4,10 @@
 
 _Last updated: 2026-12-13 (edit orders; material prices and job cost; repair photos; required stock prices; material categories and codes)_
 
+## 2026-12-13 (later): stock showed 0 after adding a material
+
+Cause: the owner typed the quantity they had (25) into the pack fields ("Bought by the… / which contains"), so no stock entry existed. Live had 4 such items (Hairstay ×2, Threads, Thread) with a person's name as the pack and no stock lines. Fix (app only, no migration): Add material now asks "How many do you have?" and "Where is it kept?" and puts that on the person's stock list (add_opening_entry), then opens the list to send; pack fields renamed "Pack it comes in" / "{unit} in one pack"; the item page shows counted-but-unapproved quantities (and whether the list is unsent) and, for owners/production with no history on the item, an "Add the stock you have" button that opens the list with the item chosen. Next: the owner adds the stock for those 4 items through the list and clears the wrong pack fields (Edit).
+
 ## Where things stand
 
 - **2026-12-13 Owner requests (migrations 0048–0054; applied to dev and live on 2026-12-13 after CI passed, at the owner's OK).**

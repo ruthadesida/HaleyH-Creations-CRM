@@ -27,6 +27,14 @@ export async function saveMaterial(slug: string, id: string | null, _prev: Actio
   if (priceText && price === null) return { fieldErrors: { price: "Enter the price like 1500." }, values };
   if (!id && price === null) return { fieldErrors: { price: "Enter what you pay for one unit." }, values };
   if (id && !rest.code) return { fieldErrors: { code: "Give the item a code." }, values };
+  // A new item can be counted straight away: the quantity goes on the stock list for an owner to approve.
+  const openingText = String(formData.get("opening_qty") ?? "").trim().replace(/,/g, "");
+  const openingQty = openingText ? Number(openingText) : null;
+  const openingLocation = String(formData.get("opening_location") ?? "");
+  if (!id && openingText && (!Number.isFinite(openingQty) || openingQty! <= 0 || openingQty! > 1e9)) {
+    return { fieldErrors: { opening_qty: "Enter how many, like 25." }, values };
+  }
+  if (!id && openingQty && !openingLocation) return { fieldErrors: { opening_location: "Choose where it is kept." }, values };
   const editable = { ...rest, code: rest.code ?? "", ...(price !== null ? { list_cost: price } : {}) };
   if (id) {
     // Kind and base unit can't change once stock may exist in that unit.
@@ -40,6 +48,14 @@ export async function saveMaterial(slug: string, id: string | null, _prev: Actio
     return error.code === "23505"
       ? { fieldErrors: { code: "Another item already uses that code." }, values }
       : { message: friendlyDbError(error), values };
+  }
+  if (openingQty) {
+    const { error: listError } = await supabase.rpc("add_opening_entry", {
+      p_business_id: business.id,
+      p_line: { item_id: data.id, location_id: openingLocation, quantity: String(openingQty), unit: base_unit, unit_cost: String(price) },
+    });
+    // On success, go to the stock list so it can be sent to an owner (it can't be approved until it is sent).
+    redirect(listError ? `/w/${slug}/stock/items/${data.id}?notlisted=1` : `/w/${slug}/stock/opening/add?listed=1`);
   }
   redirect(`/w/${slug}/stock/items/${data.id}?created=1`);
 }

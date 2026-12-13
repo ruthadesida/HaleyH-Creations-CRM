@@ -25,7 +25,8 @@ async function NewMaterial({ params, searchParams }: PageProps<"/w/[slug]/stock/
       <BackLink href={`/w/${slug}/stock`}>Stock</BackLink>
       <PageHeader title="Add material" description="Raw materials, packaging and consumables." />
       <MaterialForm action={saveMaterial.bind(null, slug, null)} units={units ?? []} suppliers={suppliers ?? []}
-        locations={locations.filter((l) => !l.archived_at)} submitLabel="Save item"
+        locations={locations.filter((l) => !l.archived_at && l.kind !== "quarantine" && l.kind !== "external_maker")
+          .sort((a, b) => Number(b.kind === "store") - Number(a.kind === "store"))} submitLabel="Save item"
         defaults={{ kind: sp.kind === "packaging" ? "packaging" : "raw_material" }} />
     </div>
   );
