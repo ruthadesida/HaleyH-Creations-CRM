@@ -64,8 +64,8 @@ async function Invoice({ params }: PageProps<"/w/[slug]/orders/[id]/invoice">) {
               {b?.tax_id && <p className="mt-3 text-sm text-muted [overflow-wrap:anywhere]">TIN {b.tax_id}</p>}
             </div>
             <div className="sm:text-right">
-              <p className={label}>{title}</p>
-              <h1 className="font-display mt-1 text-4xl leading-none font-medium tracking-[-0.02em] sm:text-5xl">{o.order_number}</h1>
+              <h1 className="font-display text-4xl leading-none font-medium tracking-[-0.02em] sm:text-5xl">{title}</h1>
+              <p className="mt-2 font-medium tracking-[0.08em] whitespace-nowrap tabular">{o.order_number}</p>
               <span className={`mt-3 inline-block rounded-full border px-3 py-1 text-xs font-medium tracking-wide ${state.cls}`}>{state.label}</span>
             </div>
           </header>
