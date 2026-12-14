@@ -126,3 +126,8 @@ button,
     radial-gradient(farthest-side at 100% 50%, rgb(35 33 30 / 0.16), transparent) right / 0.75rem 100% no-repeat scroll,
     var(--color-surface);
 }
+/* Invoices and other printouts: A4 with even margins, on white. */
+@media print {
+  @page { size: A4; margin: 14mm 14mm 16mm; }
+  html, body { background: #fff; }
+}
