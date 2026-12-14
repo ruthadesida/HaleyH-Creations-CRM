@@ -35,6 +35,13 @@ export async function saveMaterial(slug: string, id: string | null, _prev: Actio
     return { fieldErrors: { opening_qty: "Enter how many, like 25." }, values };
   }
   if (!id && openingQty && !openingLocation) return { fieldErrors: { opening_location: "Choose where it is kept." }, values };
+  if (!id && openingQty) {
+    // Opening stock is dated on the cutover date: without it the quantity can't be recorded, so say so before saving.
+    const { data: b } = await supabase.from("businesses").select("cutover_date").eq("id", business.id).single();
+    if (!b?.cutover_date) {
+      return { fieldErrors: { opening_qty: "Stock can't be recorded until an owner sets the cutover date in Settings. Leave this empty to save the item now." }, values };
+    }
+  }
   const editable = { ...rest, code: rest.code ?? "", ...(price !== null ? { list_cost: price } : {}) };
   if (id) {
     // Kind and base unit can't change once stock may exist in that unit.

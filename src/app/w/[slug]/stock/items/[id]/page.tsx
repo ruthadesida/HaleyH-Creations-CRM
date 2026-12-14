@@ -53,7 +53,7 @@ async function ItemDetail({ params }: PageProps<"/w/[slug]/stock/items/[id]">) {
     <>
       <ToastOnParam messages={{ created: "Item saved.", saved: "Changes saved.", moved: "Stock moved.",
         listed: "Item saved and added to your stock list. It counts once an owner approves the list.",
-        notlisted: "Item saved, but the quantity couldn't go on the stock list. Use “Add the stock you have”." }} />
+        notlisted: "Item saved, but the quantity couldn't go on the stock list. Tap “Add the stock you have” to see why." }} />
       <BackLink href={`${base}?kind=${item.order_item_id ? "custom" : item.kind}`}>Stock</BackLink>
       <header className="mb-6 flex flex-col gap-4">
         <div>
