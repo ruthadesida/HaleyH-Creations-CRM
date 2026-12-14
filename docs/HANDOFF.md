@@ -8,7 +8,7 @@ _Last updated: 2026-12-13 (edit orders; material prices and job cost; repair pho
 
 - Invoice/quotation redesigned (logo header, status pill, billed-to/issued/ready-by strip, ruled item table, dark "Balance due" panel, "How to pay" box with the order number as reference, A4 print margins). Logo and bank details are entered by the owner in Settings (never in code: the repo is public). A transparent-background logo was made for the owner outside the repo.
 - Owner report: custom-made lines appeared in Finished goods stock. Stock now has "Ready-to-wear" (company stock, order_item_id null) and "Custom orders" (one-off pieces from 0046, with order, job and status: being made / in quarantine / ready for the customer / delivered / order cancelled). Custom pieces are left out of counts and opening entry, grouped separately in Move stock, and 0055 refuses them in add_opening_entry and validate_opening_lines (import). In the books a finished custom piece stays inventory until delivered (revenue at delivery); reports' stock valuation still includes it.
-- Next: apply 0055 to live after CI and the owner's OK.
+- 0055 applied to live on 2026-12-14 at the owner's OK. Live has no cutover date yet, so no stock can be counted until an owner sets it in Settings.
 
 ## 2026-12-13 (later): stock showed 0 after adding a material
 
