@@ -291,3 +291,7 @@ The enum values `manager` and `production` were renamed to `front_office` and `p
 | `accept_invitation(token)` | invitee (email must match) | Joins the business |
 | `update_member(...)` | owner | Change role / deactivate; keeps at least one owner |
 | `my_production_jobs(business)` | production + managers | Assigned work with only the details needed |
+
+### 0055 custom pieces are not stock (2026-12-14)
+
+`add_opening_entry` and `validate_opening_lines` refuse a stock item with `order_item_id` (a one-off piece made for an order): it comes only from production for that order.

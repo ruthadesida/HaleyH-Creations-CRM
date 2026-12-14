@@ -118,3 +118,7 @@ Newest first. Each entry: what was decided, and why.
 - **Owner:** "Both should not be optional" for what is already in store: cost and selling price are required when counting stock and when adding a product. Because front office and production staff add products and count stock, they may enter a product's **first** prices; after that only owners change prices, as before. Staff who can't see costs still can't read them back.
 - **Owner:** materials get a category from a fashion list (zips under Zips & fasteners, lining under Linings & interfacing), a required colour and price, and a code made from the category.
 
+
+## 2026-12-14: custom pieces are shown apart from stock for sale
+
+The owner keeps two inventories: ready-to-wear (company stock) and custom-made (for one customer). One-off pieces made for an order are listed under "Custom orders", never with ready-to-wear, and can't be counted onto stock lists. The ledger is unchanged: materials go to WIP at issue, the QC-passed piece is held until dispatch, and the books keep it as inventory until delivery, when revenue is recognised.

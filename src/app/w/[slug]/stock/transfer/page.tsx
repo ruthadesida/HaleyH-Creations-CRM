@@ -17,7 +17,7 @@ async function Transfer({ params, searchParams }: PageProps<"/w/[slug]/stock/tra
   const { business } = await pageWorkspace(slug, can.production);
   const supabase = await createClient();
   const [{ data: items }, { data: balances }, locations] = await Promise.all([
-    supabase.from("stock_items").select("id, name, code, base_unit, kind").eq("business_id", business.id).is("archived_at", null).order("name"),
+    supabase.from("stock_items").select("id, name, code, base_unit, kind, order_item_id").eq("business_id", business.id).is("archived_at", null).order("name"),
     supabase.from("stock_balances").select("stock_item_id, location_id, on_hand").eq("business_id", business.id),
     getLocations(business.id),
   ]);

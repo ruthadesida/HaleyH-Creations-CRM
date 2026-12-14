@@ -106,7 +106,7 @@ export const OWNER_TITLES = ["Managing Director / CEO", "Creative Director"] as 
 export const STOCK_KIND_LABEL = {
   raw_material: "Raw material",
   packaging: "Packaging & consumables",
-  finished_good: "Finished good",
+  finished_good: "Ready-to-wear",
 } as const;
 
 export const LOCATION_KIND_LABEL = {

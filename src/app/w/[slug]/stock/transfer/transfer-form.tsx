@@ -27,8 +27,11 @@ export function TransferForm({ action, items, locations, balances, defaultItem, 
   const groups = [
     { label: "Raw materials", kind: "raw_material" },
     { label: "Packaging", kind: "packaging" },
-    { label: "Finished goods", kind: "finished_good" },
+    { label: "Ready-to-wear", kind: "finished_good" },
+    { label: "Custom orders (made for a customer)", kind: "custom" },
   ];
+  // A custom piece is a finished good made for one order: list it on its own, never as stock for sale.
+  const groupOf = (i: { kind: string; order_item_id?: string | null }) => (i.order_item_id ? "custom" : i.kind);
 
   return (
     <form action={formAction} className="flex flex-col gap-6" noValidate>
@@ -39,7 +42,7 @@ export function TransferForm({ action, items, locations, balances, defaultItem, 
           <option value="">Choose an item</option>
           {groups.map((g) => (
             <optgroup key={g.kind} label={g.label}>
-              {items.filter((i) => i.kind === g.kind).map((i) => <option key={i.id} value={i.id}>{i.name} ({i.code})</option>)}
+              {items.filter((i) => groupOf(i) === g.kind).map((i) => <option key={i.id} value={i.id}>{i.name} ({i.code})</option>)}
             </optgroup>
           ))}
         </Select>

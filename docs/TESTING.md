@@ -76,3 +76,5 @@ Total: **300+** database tests (see CI for the exact count).
 
 - This Windows machine has no Docker, so database tests run in CI (GitHub runners have Docker) or against the Supabase dev project.
 - When adding a table: add RLS isolation tests. When adding money logic: add pgTAP and unit tests and keep `src/lib/money.ts` in step with SQL.
+
+- `35_custom_pieces_not_stock`: confirming a custom line creates its piece; the piece can't be counted onto an opening list by id or by code.

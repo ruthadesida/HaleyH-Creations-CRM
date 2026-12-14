@@ -18,7 +18,7 @@ async function Counts({ params }: PageProps<"/w/[slug]/stock/counts">) {
     supabase.from("adjustment_requests")
       .select("id, reference, kind, status, reason, effective_date, created_at, requested_by, location_id, adjustment_lines(stock_item_id, quantity, expected_qty)")
       .eq("business_id", business.id).order("created_at", { ascending: false }).limit(50),
-    supabase.from("stock_items").select("id, name, code, base_unit").eq("business_id", business.id).is("archived_at", null).order("name"),
+    supabase.from("stock_items").select("id, name, code, base_unit").eq("business_id", business.id).is("archived_at", null).is("order_item_id", null).order("name"),
     getLocations(business.id),
     supabase.from("profiles").select("id, full_name"),
   ]);

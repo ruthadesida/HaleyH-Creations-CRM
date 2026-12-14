@@ -22,7 +22,7 @@ async function ItemDetail({ params }: PageProps<"/w/[slug]/stock/items/[id]">) {
   const { business, role, user } = await pageWorkspace(slug, (r) => can.office(r) || can.production(r));
   const supabase = await createClient();
   const { data: item } = await supabase.from("stock_items")
-    .select("id, kind, code, name, category, colour, specs, base_unit, purchase_unit, purchase_factor, reorder_level, variant_id, archived_at, default_supplier_id, product_variants(product_id)")
+    .select("id, kind, code, name, category, colour, specs, base_unit, purchase_unit, purchase_factor, reorder_level, variant_id, order_item_id, archived_at, default_supplier_id, product_variants(product_id), order_items(order_id, orders(order_number))")
     .eq("id", id).eq("business_id", business.id).maybeSingle();
   if (!item) notFound();
 
@@ -54,12 +54,19 @@ async function ItemDetail({ params }: PageProps<"/w/[slug]/stock/items/[id]">) {
       <ToastOnParam messages={{ created: "Item saved.", saved: "Changes saved.", moved: "Stock moved.",
         listed: "Item saved and added to your stock list. It counts once an owner approves the list.",
         notlisted: "Item saved, but the quantity couldn't go on the stock list. Use “Add the stock you have”." }} />
-      <BackLink href={`${base}?kind=${item.kind}`}>Stock</BackLink>
+      <BackLink href={`${base}?kind=${item.order_item_id ? "custom" : item.kind}`}>Stock</BackLink>
       <header className="mb-6 flex flex-col gap-4">
         <div>
-          <p className="text-sm text-muted">{STOCK_KIND_LABEL[item.kind as keyof typeof STOCK_KIND_LABEL]} · {item.code}</p>
+          <p className="text-sm text-muted">{item.order_item_id ? "Custom order" : STOCK_KIND_LABEL[item.kind as keyof typeof STOCK_KIND_LABEL]} · {item.code}</p>
           <h1 className="font-display text-[clamp(1.9rem,1.4rem+1.6vw,2.75rem)] leading-[1.05] font-medium break-words">{item.name}</h1>
           {item.archived_at && <Chip tone="danger" className="mt-2">Archived</Chip>}
+          {item.order_item_id && (
+            <p className="mt-2 text-sm text-muted">
+              Custom piece made for {item.order_items?.orders?.order_number
+                ? <Link href={`/w/${slug}/orders/${item.order_items.order_id}`} className="font-medium text-gold-ink underline underline-offset-4">{item.order_items.orders.order_number}</Link>
+                : "a customer's order"}. It isn&rsquo;t stock for sale.
+            </p>
+          )}
         </div>
         {can.production(role) && (
           <div className="flex flex-wrap gap-2">
@@ -93,7 +100,7 @@ async function ItemDetail({ params }: PageProps<"/w/[slug]/stock/items/[id]">) {
                     <Link href={`${base}/opening`} className="font-medium text-gold-ink underline underline-offset-4">Stock lists</Link></>}
               </p>
             )}
-            {(moves ?? []).length === 0 && !waiting?.length && can.production(role) && !item.archived_at && (
+            {!item.order_item_id && (moves ?? []).length === 0 && !waiting?.length && can.production(role) && !item.archived_at && (
               <ButtonLink href={`${base}/opening/add?item=${item.id}`} variant="secondary" className="mt-4">Add the stock you have</ButtonLink>
             )}
             {item.reorder_level !== null && total <= Number(item.reorder_level) && (

@@ -24,7 +24,7 @@ async function Entry({ params, searchParams }: PageProps<"/w/[slug]/stock/openin
     getLocations(business.id),
     supabase.from("units").select("code, name, dimension").order("dimension"),
     supabase.from("stock_items").select("id, code, name, kind, base_unit, colour")
-      .eq("business_id", business.id).is("archived_at", null).order("name").limit(5000),
+      .eq("business_id", business.id).is("archived_at", null).is("order_item_id", null).order("name").limit(5000),
     supabase.from("opening_batches").select("id, reference")
       .eq("business_id", business.id).eq("status", "entering").eq("created_by", user.id)
       .order("created_at", { ascending: false }).limit(1).maybeSingle(),

@@ -4,6 +4,12 @@
 
 _Last updated: 2026-12-13 (edit orders; material prices and job cost; repair photos; required stock prices; material categories and codes)_
 
+## 2026-12-14: invoice redesign; custom pieces are not stock
+
+- Invoice/quotation redesigned (logo header, status pill, billed-to/issued/ready-by strip, ruled item table, dark "Balance due" panel, "How to pay" box with the order number as reference, A4 print margins). Logo and bank details are entered by the owner in Settings (never in code: the repo is public). A transparent-background logo was made for the owner outside the repo.
+- Owner report: custom-made lines appeared in Finished goods stock. Stock now has "Ready-to-wear" (company stock, order_item_id null) and "Custom orders" (one-off pieces from 0046, with order, job and status: being made / in quarantine / ready for the customer / delivered / order cancelled). Custom pieces are left out of counts and opening entry, grouped separately in Move stock, and 0055 refuses them in add_opening_entry and validate_opening_lines (import). In the books a finished custom piece stays inventory until delivered (revenue at delivery); reports' stock valuation still includes it.
+- Next: apply 0055 to live after CI and the owner's OK.
+
 ## 2026-12-13 (later): stock showed 0 after adding a material
 
 Cause: the owner typed the quantity they had (25) into the pack fields ("Bought by the… / which contains"), so no stock entry existed. Live had 4 such items (Hairstay ×2, Threads, Thread) with a person's name as the pack and no stock lines. Fix (app only, no migration): Add material now asks "How many do you have?" and "Where is it kept?" and puts that on the person's stock list (add_opening_entry), then opens the list to send; pack fields renamed "Pack it comes in" / "{unit} in one pack"; the item page shows counted-but-unapproved quantities (and whether the list is unsent) and, for owners/production with no history on the item, an "Add the stock you have" button that opens the list with the item chosen. Next: the owner adds the stock for those 4 items through the list and clears the wrong pack fields (Edit).
