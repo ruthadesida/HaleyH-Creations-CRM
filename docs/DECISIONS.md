@@ -122,3 +122,7 @@ Newest first. Each entry: what was decided, and why.
 ## 2026-12-14: custom pieces are shown apart from stock for sale
 
 The owner keeps two inventories: ready-to-wear (company stock) and custom-made (for one customer). One-off pieces made for an order are listed under "Custom orders", never with ready-to-wear, and can't be counted onto stock lists. The ledger is unchanged: materials go to WIP at issue, the QC-passed piece is held until dispatch, and the books keep it as inventory until delivery, when revenue is recognised.
+
+## 2026-12-30: counting stock doesn't wait for the cutover date
+
+An empty cutover date silently stopped every quantity from being recorded. The date stays the owner's: they can set it in Settings, and if they haven't, approving the first list (an owner's action) sets it to that day. Quantities still become stock only with an owner's approval; until then they are shown as waiting. Rolls, packs and cones are units of their own because staff count that way and often don't know the metres in a roll.

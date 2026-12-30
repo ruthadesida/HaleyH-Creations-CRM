@@ -2,13 +2,23 @@
 
 > **Prompt for the next session:** "Continue building the HaleyH Creations system. Read `CLAUDE.md`, then `docs/HANDOFF.md`, `docs/STATUS.md`, `docs/SPEC.md` (Spec 2 wins), `docs/GAP-ANALYSIS.md` and `docs/COSTING.md`. Pick up from *Next steps* below. Follow the definition of done in `CLAUDE.md`, including the reviewer agent and updating these docs before you finish."
 
-_Last updated: 2026-12-13 (edit orders; material prices and job cost; repair photos; required stock prices; material categories and codes)_
+_Last updated: 2026-12-30 (material quantities visible; repair invoices; products saved whole)_
+
+## 2026-12-30: material quantities, repair invoices, products (migration 0056)
+
+**Status: PR branch `fix/stock-quantities-repair-invoice`. Migration 0056 must be applied to live (owner's OK) before the merge.** The development Supabase project was paused on this date (free plan: two active projects), so 0056 was tested in CI only and still has to be pushed to dev when it is restored.
+
+- **Why stock showed 0:** live had no cutover date, so counting was refused; about 80 materials were saved without a quantity, with the number typed into Specifications ("20 yards", "4 rolls"). Now the cutover date isn't needed to count (the first owner approval sets it to that day if none is set); units roll, pack and cone exist; **Stock → Enter quantities** (`/stock/opening/quick`, `record_stock_counts`) counts up to 100 materials at once, pre-filled from those notes (`src/lib/count-hint.ts`), and sends the list. An item nothing was ever recorded against takes the unit chosen there; its saved price and reorder level are kept as they are, for the new unit, and the page says so.
+- Stock and **Stock by location** show what is waiting for approval and list items at 0. The Stock page says what to do next (approve, send, enter quantities). Add material requires how many you have (0 allowed) and refuses the same name and colour twice.
+- **Repair invoice** at `/repairs/[id]/invoice`, sharing `src/components/invoice-sheet.tsx` with orders.
+- **Products:** two sizes or colours with the same four-letter short code failed the save and left an empty product each time (live has 7 empty "Nero Dress" copies). `create_product` saves all or nothing, codes are made unique, a repeated name is refused, and owners can archive and restore a product.
+- **Next steps:** owner OK for 0056 on live, then merge; production checks and sends the quantities, an owner approves; the owner archives the empty Nero Dress copies and one of the two Ari Cargo Sets. 35 planned jobs on live have no maker chosen. Opening stock never posts to the books: if the books already run, include it in their opening figures.
 
 ## 2026-12-14: invoice redesign; custom pieces are not stock
 
 - Invoice/quotation redesigned (logo header, status pill, billed-to/issued/ready-by strip, ruled item table, dark "Balance due" panel, "How to pay" box with the order number as reference, A4 print margins). Logo and bank details are entered by the owner in Settings (never in code: the repo is public). A transparent-background logo was made for the owner outside the repo.
 - Owner report: custom-made lines appeared in Finished goods stock. Stock now has "Ready-to-wear" (company stock, order_item_id null) and "Custom orders" (one-off pieces from 0046, with order, job and status: being made / in quarantine / ready for the customer / delivered / order cancelled). Custom pieces are left out of counts and opening entry, grouped separately in Move stock, and 0055 refuses them in add_opening_entry and validate_opening_lines (import). In the books a finished custom piece stays inventory until delivered (revenue at delivery); reports' stock valuation still includes it.
-- 0055 applied to live on 2026-12-14 at the owner's OK. Live has no cutover date yet, so no stock can be counted until an owner sets it in Settings.
+- 0055 applied to live on 2026-12-14 at the owner's OK. Live had no cutover date (no longer needed to count since 0056).
 
 ## 2026-12-13 (later): stock showed 0 after adding a material
 

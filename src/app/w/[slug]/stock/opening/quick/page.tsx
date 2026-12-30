@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { BackLink } from "@/components/back-link";
 import { EmptyState, PageHeader } from "@/components/ui/bits";
 import { ButtonLink } from "@/components/ui/button";
-import { countHint, usualUnit } from "@/lib/count-hint";
+import { startingCount } from "@/lib/count-hint";
 import { can, pageWorkspace } from "@/lib/dal";
 import { getLocations } from "@/lib/stock";
 import { createClient } from "@/lib/supabase/server";
@@ -13,12 +13,14 @@ export const metadata: Metadata = { title: "Enter quantities" };
 
 async function Quick({ params }: PageProps<"/w/[slug]/stock/opening/quick">) {
   const { slug } = await params;
-  const { business, role } = await pageWorkspace(slug, can.production);
+  const { business, role, user } = await pageWorkspace(slug, can.production);
   const supabase = await createClient();
-  const [{ data: items, error }, { data: units }, locations] = await Promise.all([
+  const [{ data: items, error }, { data: units }, locations, { count: unsent }] = await Promise.all([
     supabase.rpc("materials_to_count", { p_business_id: business.id }),
     supabase.from("units").select("code, name, dimension").order("name"),
     getLocations(business.id),
+    supabase.from("opening_batch_lines").select("id, opening_batches!inner(status, created_by)", { count: "exact", head: true })
+      .eq("business_id", business.id).eq("opening_batches.status", "entering").eq("opening_batches.created_by", user.id),
   ]);
   if (error) throw new Error("Couldn't load the materials.");
   if (!items?.length) {
@@ -31,16 +33,13 @@ async function Quick({ params }: PageProps<"/w/[slug]/stock/opening/quick">) {
   }
   const places = locations.filter((l) => !l.archived_at && l.kind !== "quarantine" && l.kind !== "external_maker")
     .sort((a, b) => Number(b.kind === "store") - Number(a.kind === "store"));
+  const dimension = new Map((units ?? []).map((u) => [u.code, u.dimension]));
   return (
-    <QuickCount slug={slug} isOwner={can.own(role)} units={units ?? []} locations={places.map((l) => ({ id: l.id, name: l.name }))}
+    <QuickCount slug={slug} unsent={unsent ?? 0} isOwner={can.own(role)} units={units ?? []} locations={places.map((l) => ({ id: l.id, name: l.name }))}
       items={items.map((i) => {
-        const hint = countHint(i.specs);
-        const usual = usualUnit(i.category);
-        // A bare number for something sold by the yard could mean yards or rolls: the person chooses.
-        const unit = !i.can_change_unit ? i.base_unit : hint?.unit ?? (hint && usual === "yd" ? "" : i.base_unit === "m" ? usual : i.base_unit);
         return {
           id: i.id, code: i.code, name: i.name, colour: i.colour, note: i.specs, baseUnit: i.base_unit,
-          hasPrice: i.has_price, canChangeUnit: i.can_change_unit, qty: hint?.qty ?? "", unit, suggested: Boolean(hint),
+          hasPrice: i.has_price, canChangeUnit: i.can_change_unit, ...startingCount(i, (u) => dimension.get(u)),
         };
       })} />
   );

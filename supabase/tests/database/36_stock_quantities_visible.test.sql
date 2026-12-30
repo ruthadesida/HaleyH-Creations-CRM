@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 \ir ../shared/fixtures.psql
 
-select plan(20);
+select plan(24);
 
 create temp table t (k text primary key, id uuid);
 grant all on t to authenticated;
@@ -64,6 +64,19 @@ select is((select cutover_date from public.businesses where id = 'aaaaaaaa-0000-
   (now() at time zone 'Africa/Lagos')::date, 'The first approval sets the cutover date');
 select results_eq($$ select on_hand, waiting, value from public.report_stock_by_location('aaaaaaaa-0000-0000-0000-000000000000') where code = 'Q-LIN' $$,
   $$ values (4::numeric, 0::numeric, 280000::numeric) $$, 'After approval it is on hand, at the item''s price');
+reset role;
+
+-- Products are saved whole or not at all
+select tests.login('a0000000-0000-0000-0000-000000000002');
+select throws_ok($ select public.create_product('aaaaaaaa-0000-0000-0000-000000000000', 'Twice coded', 'clothing', null, 'ready_made',
+  '[{"size":"10","colour":"Burgundy","sku":"TW-10-BURG"},{"size":"10","colour":"Burgundy lace","sku":"TW-10-BURG"}]', 4500000, 2000000) $,
+  '23505', null, 'Two sizes with one code are refused');
+select is((select count(*) from public.products where name = 'Twice coded'), 0::bigint, 'A refused product leaves nothing behind');
+select lives_ok($ select public.create_product('aaaaaaaa-0000-0000-0000-000000000000', 'Once coded', 'clothing', null, 'ready_made',
+  '[{"size":"10","colour":"Burgundy","sku":"ON-10-BURG"},{"size":"10","colour":"Burgundy lace","sku":"ON-10-BURG-2"}]', 4500000, 2000000) $,
+  'The front office adds a product with its first prices');
+select is((select count(*) from public.product_variants v join public.products p on p.id = v.product_id
+  where p.name = 'Once coded' and p.base_price_minor = 4500000 and v.price_minor = 4500000), 2::bigint, 'Every size is saved and priced');
 reset role;
 
 -- Other people

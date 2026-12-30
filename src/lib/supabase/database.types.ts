@@ -5712,6 +5712,19 @@ export type Database = {
         }
         Returns: string
       }
+      create_product: {
+        Args: {
+          p_business_id: string
+          p_category: Database["public"]["Enums"]["product_category"]
+          p_cost_minor: number
+          p_description: string
+          p_item_type: Database["public"]["Enums"]["item_type"]
+          p_name: string
+          p_price_minor: number
+          p_variants: Json
+        }
+        Returns: string
+      }
       create_repair: {
         Args: {
           p_business_id: string

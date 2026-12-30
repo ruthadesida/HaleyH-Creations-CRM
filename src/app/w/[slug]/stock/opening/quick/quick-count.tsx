@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Card, Chip } from "@/components/ui/bits";
 import { Button } from "@/components/ui/button";
 import { Field, FormError, Input, Select } from "@/components/ui/field";
+import { readQty } from "@/lib/count-hint";
 import { saveCounts } from "../actions";
 
 type Row = {
@@ -13,10 +14,10 @@ type Row = {
   hasPrice: boolean; canChangeUnit: boolean; qty: string; unit: string; suggested: boolean;
 };
 const MAX = 100;
-const filled = (r: Row) => Number(r.qty.replace(/,/g, "")) > 0;
+const filled = (r: Row) => (readQty(r.qty) ?? 0) > 0;
 
-export function QuickCount({ slug, isOwner, items, units, locations }: {
-  slug: string; isOwner: boolean; items: Row[]; units: { code: string; name: string; dimension: string }[]; locations: { id: string; name: string }[];
+export function QuickCount({ slug, isOwner, unsent, items, units, locations }: {
+  slug: string; isOwner: boolean; unsent: number; items: Row[]; units: { code: string; name: string; dimension: string }[]; locations: { id: string; name: string }[];
 }) {
   const router = useRouter();
   const [rows, setRows] = useState(items);
@@ -27,10 +28,17 @@ export function QuickCount({ slug, isOwner, items, units, locations }: {
   const set = (id: string, patch: Partial<Row>) => setRows((all) => all.map((r) => (r.id === id ? { ...r, ...patch } : r)));
   const ready = rows.filter(filled);
   const suggested = items.some((i) => i.suggested);
+  const unitName = new Map(units.map((u) => [u.code, u.name]));
   const dimension = new Map(units.map((u) => [u.code, u.dimension]));
 
   const save = () => {
     setError(undefined);
+    const wrong = rows.find((r) => Number.isNaN(readQty(r.qty)));
+    if (wrong) {
+      setError(`“${wrong.qty}” isn't a number. Type only how many ${wrong.name} (${wrong.code}), and choose the unit beside it.`);
+      document.getElementById(`qty-${wrong.id}`)?.focus();
+      return;
+    }
     const noUnit = ready.find((r) => !r.unit);
     if (noUnit) {
       setError(`Choose the unit for ${noUnit.name} (${noUnit.code}).`);
@@ -83,15 +91,20 @@ export function QuickCount({ slug, isOwner, items, units, locations }: {
                   {r.suggested && <Chip tone="gold" className="mt-1.5">From your note</Chip>}
                 </div>
                 <div className="grid grid-cols-2 gap-2 sm:w-72 sm:shrink-0">
-                  <Input aria-label={`How many ${r.name} ${r.code}`} inputMode="decimal" placeholder="How many" value={r.qty}
+                  <Input id={`qty-${r.id}`} aria-invalid={Number.isNaN(readQty(r.qty)) || undefined} aria-label={`How many ${r.name} ${r.code}`} inputMode="decimal" placeholder="How many" value={r.qty}
                     onChange={(e) => set(r.id, { qty: e.target.value })} />
                   <Select id={`unit-${r.id}`} aria-label={`Unit for ${r.name} ${r.code}`} value={r.unit} onChange={(e) => set(r.id, { unit: e.target.value })}>
                     <option value="">Unit</option>
                     {choices.map((u) => <option key={u.code} value={u.code}>{u.name}</option>)}
                   </Select>
-                  {!r.hasPrice && filled(r) && (
+                  {filled(r) && r.hasPrice && r.unit && r.unit !== r.baseUnit && r.canChangeUnit && (
+                    <p className="col-span-2 text-sm text-muted">
+                      The price saved for one {unitName.get(r.baseUnit)} will be used for one {unitName.get(r.unit)}. Type a price below if that&rsquo;s wrong.
+                    </p>
+                  )}
+                  {filled(r) && (!r.hasPrice || (r.unit !== r.baseUnit && r.canChangeUnit)) && (
                     <Input id={`price-${r.id}`} className="col-span-2" aria-label={`Price of one ${r.unit || "unit"} of ${r.name} ${r.code}`} inputMode="decimal"
-                      placeholder={`₦ for one ${r.unit || "unit"}`} value={prices[r.id] ?? ""} onChange={(e) => setPrices((p) => ({ ...p, [r.id]: e.target.value }))} />
+                      placeholder={`₦ for one ${unitName.get(r.unit) ?? "unit"}${r.hasPrice ? " (optional)" : ""}`} value={prices[r.id] ?? ""} onChange={(e) => setPrices((p) => ({ ...p, [r.id]: e.target.value }))} />
                   )}
                 </div>
               </li>
@@ -100,12 +113,11 @@ export function QuickCount({ slug, isOwner, items, units, locations }: {
         </ul>
       </Card>
       <p className="text-sm text-muted">
-        Each item keeps the price saved on it, as the price of one of the unit you choose here. If that price was for something else (a whole pack, say),
-        correct it on the item first. Leave a quantity empty to do it later.
+        Leave a quantity empty if you have none of it, or to count it later.{unsent > 0 && <> You also have {unsent} counted {unsent === 1 ? "item" : "items"} on a list you haven&rsquo;t sent; saving here sends {unsent === 1 ? "it" : "them"} too.</>}
       </p>
       <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+4.5rem)] z-10 flex flex-col gap-2 lg:bottom-4">
         <FormError message={error} />
-        <Button type="submit" size="lg" block disabled={pending || ready.length === 0}>
+        <Button type="submit" size="lg" block disabled={pending || ready.length === 0 && !rows.some((r) => Number.isNaN(readQty(r.qty)))}>
           {pending ? "Saving…" : ready.length === 0 ? "Enter a quantity to save" : ready.length > MAX ? `Save the first ${MAX} of ${ready.length}`
             : `Save ${ready.length} ${ready.length === 1 ? "quantity" : "quantities"}${isOwner ? "" : " and send for approval"}`}
         </Button>

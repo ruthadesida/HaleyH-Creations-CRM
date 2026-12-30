@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { listInput, makeSku, materialSchema, productSchema, transferSchema } from "./stock";
+import { listInput, makeSku, uniqueSkus, materialSchema, productSchema, transferSchema } from "./stock";
 
 const base = { kind: "raw_material", code: "FAB-001", name: "Blue Ankara", category: "Fabric", colour: "Blue", specs: "",
   base_unit: "m", purchase_unit: "", purchase_factor: "", default_supplier_id: "", default_location_id: "", reorder_level: "" };
@@ -44,6 +44,10 @@ describe("product helpers", () => {
   it("splits lists and builds SKUs", () => {
     expect(listInput(" S, M ,L,, ")).toEqual(["S", "M", "L"]);
     expect(makeSku("WD", ["M", "Navy blue", null])).toBe("WD-M-NAVY");
+  });
+  it("never repeats a code, within a product or against existing ones", () => {
+    expect(uniqueSkus("ND", [["10", "Burgundy"], ["10", "Burgundy lace"], ["12", "Pink"]], ["nd-12-pink"]))
+      .toEqual(["ND-10-BURG", "ND-10-BURG-2", "ND-12-PINK-2"]);
   });
   it("validates the product form", () => {
     expect(productSchema.safeParse({ name: "Wrap dress", category: "clothing", sku_prefix: "wd", description: "",

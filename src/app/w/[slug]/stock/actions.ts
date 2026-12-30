@@ -9,7 +9,7 @@ import { parseMoneyInput } from "@/lib/money";
 import { orNull } from "@/lib/rpc";
 import { createClient } from "@/lib/supabase/server";
 import {
-  listInput, locationSchema, makeSku, makerSchema, materialSchema, productSchema, supplierSchema, transferSchema,
+  listInput, locationSchema, uniqueSkus, makerSchema, materialSchema, productSchema, supplierSchema, transferSchema,
 } from "@/lib/validation/stock";
 
 type Result = { ok: boolean; message: string };
@@ -170,34 +170,63 @@ export async function createProduct(slug: string, _prev: ActionState, formData: 
   }
   const p = parsed.data;
 
-  const supabase = await createClient();
-  const { data: product, error } = await supabase.from("products").insert({
-    business_id: business.id, name: p.name, category: p.category, description: p.description,
-    base_price_minor: 0, default_item_type: p.default_item_type,
-  }).select("id").single();
-  if (error) return { message: friendlyDbError(error), values };
-
   // One variant per size × colour × length combination (at least one).
   const sizes = p.sizes.length ? p.sizes : [null];
   const colours = p.colours.length ? p.colours : [null];
   const lengths = p.lengths.length ? p.lengths : [null];
-  const variants = sizes.flatMap((size) => colours.flatMap((colour) => lengths.map((length) => ({
-    business_id: business.id, product_id: product.id, size, colour, length,
-    sku: makeSku(p.sku_prefix, [size, colour, length]), price_minor: null,
-  }))));
-  if (variants.length > 200) return { message: "That's more than 200 variants. Add fewer sizes or colours at once.", values };
-  const { error: vError } = await supabase.from("product_variants").insert(variants);
-  if (vError) {
-    return {
-      message: vError.code === "23505"
-        ? "Some SKUs already exist. Use a different SKU prefix. (The product was created; add its variants from its page.)"
-        : friendlyDbError(vError),
-      values,
-    };
+  const combos = sizes.flatMap((size) => colours.flatMap((colour) => lengths.map((length) => [size, colour, length] as const)));
+  if (combos.length > 200) return { message: "That's more than 200 variants. Add fewer sizes or colours at once.", values };
+
+  const supabase = await createClient();
+  const start = `${p.sku_prefix || "SKU"}-`;
+  const [{ data: twins }, { data: skus }, { data: codes }] = await Promise.all([
+    supabase.from("products").select("name").eq("business_id", business.id).is("archived_at", null).limit(5000),
+    supabase.from("product_variants").select("sku").eq("business_id", business.id).ilike("sku", `${start}*`).limit(5000),
+    supabase.from("stock_items").select("code").eq("business_id", business.id).ilike("code", `${start}*`).limit(5000),
+  ]);
+  if (twins?.some((t) => t.name.trim().toLowerCase() === p.name.toLowerCase())) {
+    return { fieldErrors: { name: `You already have a product called ${p.name}. Open it in Products, or give this one a different name.` }, values };
   }
-  const { error: cError } = await supabase.rpc("set_new_product_prices", { p_product: product.id, p_price_minor: price, p_cost_minor: cost });
-  if (cError) return { message: `The product was created, but its prices weren't saved: ${friendlyDbError(cError)}`, values };
-  redirect(`/w/${slug}/stock/products/${product.id}?created=1`);
+  const taken = [...(skus ?? []).map((x) => x.sku ?? ""), ...(codes ?? []).map((x) => x.code)];
+  const names = uniqueSkus(p.sku_prefix, combos.map((c) => [...c]), taken);
+  const { data: productId, error } = await supabase.rpc("create_product", {
+    p_business_id: business.id, p_name: p.name, p_category: p.category, p_description: p.description as string, p_item_type: p.default_item_type,
+    p_variants: combos.map(([size, colour, length], i) => ({ size, colour, length, sku: names[i] })), p_price_minor: price, p_cost_minor: cost,
+  });
+  // Saved whole or not at all: after an error nothing was created, so trying again is safe.
+  if (error) {
+    return error.code === "23505"
+      ? { fieldErrors: { sku_prefix: "Another item already uses one of these codes. Use a different prefix." }, values }
+      : { message: friendlyDbError(error), values };
+  }
+  redirect(`/w/${slug}/stock/products/${productId}?created=1`);
+}
+
+/** Hides a product (and its sizes) from Products, stock and new orders. Its history is kept. */
+export async function setProductArchived(slug: string, id: string, archived: boolean): Promise<Result> {
+  const { business } = await authorize(slug, can.manage);
+  if (!z.string().uuid().safeParse(id).success) return { ok: false, message: "Refresh the page and try again." };
+  const supabase = await createClient();
+  const { data: product } = await supabase.from("products").select("archived_at, product_variants(id, stock_items(id))")
+    .eq("id", id).eq("business_id", business.id).maybeSingle();
+  if (!product) return { ok: false, message: "That record is no longer available." };
+  if (archived) {
+    const itemIds = product.product_variants.flatMap((v) => v.stock_items ?? []).map((i) => i.id);
+    const { data: held, error: heldError } = itemIds.length
+      ? await supabase.from("stock_balances").select("on_hand").in("stock_item_id", itemIds)
+      : { data: [], error: null };
+    if (heldError) return { ok: false, message: friendlyDbError(heldError) };
+    if (held?.some((b) => Number(b.on_hand) !== 0)) return { ok: false, message: "This product still has stock. Sell it or write it off first." };
+  }
+  const stamp = new Date().toISOString();
+  // Restoring brings back only the sizes archived together with the product.
+  const variants = supabase.from("product_variants").update({ archived_at: archived ? stamp : null }).eq("product_id", id).eq("business_id", business.id);
+  const { error: vError } = archived ? await variants.is("archived_at", null) : await variants.eq("archived_at", product.archived_at ?? stamp);
+  if (vError) return { ok: false, message: friendlyDbError(vError) };
+  const { error } = await supabase.from("products").update({ archived_at: archived ? stamp : null }).eq("id", id).eq("business_id", business.id);
+  if (error) return { ok: false, message: friendlyDbError(error) };
+  refresh();
+  return { ok: true, message: archived ? "Product archived. Its history is kept." : "Product restored." };
 }
 
 /** Owners set the cost price of a product (variantId null) or of one size/colour. Blank clears it. */

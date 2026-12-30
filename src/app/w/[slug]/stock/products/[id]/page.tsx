@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { ActionButton } from "@/components/action-button";
 import { BackLink } from "@/components/back-link";
 import { ToastOnParam } from "@/components/toast-on-param";
 import { Card, Chip, Money } from "@/components/ui/bits";
@@ -9,6 +10,7 @@ import { can, pageWorkspace } from "@/lib/dal";
 import { CATEGORY_LABEL } from "@/lib/labels";
 import { canViewCosts, formatQty } from "@/lib/stock";
 import { createClient } from "@/lib/supabase/server";
+import { setProductArchived } from "../../actions";
 import { CostEditor } from "./cost-editor";
 import { VariantEditor } from "./variant-row";
 
@@ -19,7 +21,7 @@ async function Product({ params }: PageProps<"/w/[slug]/stock/products/[id]">) {
   const { business, role, user } = await pageWorkspace(slug, (r) => can.office(r) || can.production(r));
   const supabase = await createClient();
   const { data: p } = await supabase.from("products")
-    .select("id, name, category, description, base_price_minor, default_item_type, product_variants(id, size, colour, length, sku, price_minor, archived_at)")
+    .select("id, name, category, description, base_price_minor, default_item_type, archived_at, product_variants(id, size, colour, length, sku, price_minor, archived_at)")
     .eq("id", id).eq("business_id", business.id).maybeSingle();
   if (!p) notFound();
   const variantIds = p.product_variants.map((v) => v.id);
@@ -48,7 +50,16 @@ async function Product({ params }: PageProps<"/w/[slug]/stock/products/[id]">) {
       <header className="mb-6">
         <p className="text-sm text-muted">{CATEGORY_LABEL[p.category]} · usually {p.default_item_type === "made_to_order" ? "made to order" : "ready-made"}</p>
         <h1 className="font-display text-[clamp(1.9rem,1.4rem+1.6vw,2.75rem)] leading-[1.05] font-medium">{p.name}</h1>
+        {p.archived_at && <Chip tone="neutral" className="mt-2">Archived</Chip>}
         {p.description && <p className="mt-2 max-w-prose text-muted">{p.description}</p>}
+        {can.own(role) && (
+          <div className="mt-3">
+            <ActionButton variant="ghost" size="sm" action={setProductArchived.bind(null, slug, p.id, !p.archived_at)}
+              confirm={p.archived_at ? undefined : `Archive ${p.name}? It disappears from Products, stock and new orders. Its history is kept, and you can restore it.`}>
+              {p.archived_at ? "Restore product" : "Archive product"}
+            </ActionButton>
+          </div>
+        )}
       </header>
       {showCosts && (
         <Card className="mb-6 flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">

@@ -78,3 +78,4 @@ Total: **300+** database tests (see CI for the exact count).
 - When adding a table: add RLS isolation tests. When adding money logic: add pgTAP and unit tests and keep `src/lib/money.ts` in step with SQL.
 
 - `35_custom_pieces_not_stock`: confirming a custom line creates its piece; the piece can't be counted onto an opening list by id or by code.
+- `36_stock_quantities_visible`: counting with no cutover date, unit choice, waiting and approved figures, isolation; a product is saved whole or not at all.

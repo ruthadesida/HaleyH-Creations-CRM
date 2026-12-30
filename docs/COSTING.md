@@ -17,7 +17,7 @@ The **stock ledger** (`stock_documents` + `stock_movements`) is the only record 
 ## Units
 
 - Each item has a **base unit**; every quantity in the ledger is in that unit, with up to 4 decimals.
-- Units convert only within the same dimension: length (m, cm, mm, yd, in), area (m², ft²), mass (kg, g), volume (l, ml), count (pc, dozen) and pair. Pieces never mix with pairs or metres.
+- Units convert only within the same dimension: length (m, cm, mm, yd, in), area (m², ft²), mass (kg, g), volume (l, ml), count (pc, dozen), pair, roll, pack and cone. Pieces never mix with pairs or metres, and a roll, pack or cone converts to nothing else.
 - Items can also have their own **purchase unit** (e.g. "roll" = 50 m).
 
 ## Valuation: moving weighted average

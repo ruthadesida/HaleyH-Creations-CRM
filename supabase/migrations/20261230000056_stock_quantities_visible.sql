@@ -71,7 +71,7 @@ returns boolean language sql stable security definer set search_path = '' as $$
 $$;
 revoke all on function app.stock_item_used(uuid) from public, anon, authenticated;
 
--- Materials with no quantity recorded anywhere: no stock movement and not on an open list.
+-- Materials with no quantity recorded anywhere: no stock movement still standing and not on an open list.
 create or replace function public.materials_to_count(p_business_id uuid)
 returns table (id uuid, code text, name text, colour text, specs text, kind text, category text, base_unit text,
                has_price boolean, can_change_unit boolean)
@@ -86,7 +86,9 @@ begin
     i.list_cost is not null, i.purchase_unit is null and not app.stock_item_used(i.id)
   from public.stock_items i
   where i.business_id = p_business_id and i.archived_at is null and i.kind in ('raw_material', 'packaging')
-    and not exists (select 1 from public.stock_movements m where m.stock_item_id = i.id)
+    -- A list that was approved and then reversed leaves the item to count again.
+    and not exists (select 1 from public.stock_movements m join public.stock_documents d on d.id = m.document_id
+                    where m.stock_item_id = i.id and d.reversed_by_id is null and d.reverses_id is null)
     and not exists (select 1 from public.opening_batch_lines l join public.opening_batches b on b.id = l.batch_id
                     where l.stock_item_id = i.id and b.status in ('entering', 'draft'))
   order by i.category, i.name, i.code;
@@ -207,3 +209,32 @@ $$;
 revoke all on function public.report_stock_by_location(uuid) from public, anon;
 grant execute on function public.report_stock_by_location(uuid) to authenticated;
 comment on function public.report_stock_by_location is 'Intentional SECURITY DEFINER: production or office check; the front office sees finished goods only, values need cost permission.';
+
+-------------------------------------------------------------------------------
+-- 5. A product is saved whole or not at all
+-------------------------------------------------------------------------------
+-- It used to be three separate saves; when two sizes got the same code, an empty product was left behind each time.
+-- SECURITY INVOKER on purpose: the same row policies as before decide who may add products.
+create function public.create_product(
+  p_business_id uuid, p_name text, p_category public.product_category, p_description text, p_item_type public.item_type,
+  p_variants jsonb, p_price_minor bigint, p_cost_minor bigint
+)
+returns uuid
+language plpgsql set search_path = '' as $$
+declare
+  v_id uuid;
+begin
+  if jsonb_typeof(p_variants) is distinct from 'array' or jsonb_array_length(p_variants) not between 1 and 200 then
+    raise exception 'A product needs between 1 and 200 variants.' using errcode = 'P0001';
+  end if;
+  insert into public.products (business_id, name, category, description, base_price_minor, default_item_type)
+  values (p_business_id, p_name, p_category, p_description, 0, p_item_type) returning id into v_id;
+  insert into public.product_variants (business_id, product_id, size, colour, length, sku)
+  select p_business_id, v_id, x.size, x.colour, x.length, x.sku
+  from jsonb_to_recordset(p_variants) as x(size text, colour text, length text, sku text);
+  perform public.set_new_product_prices(v_id, p_price_minor, p_cost_minor);
+  return v_id;
+end;
+$$;
+revoke all on function public.create_product(uuid, text, public.product_category, text, public.item_type, jsonb, bigint, bigint) from public, anon;
+grant execute on function public.create_product(uuid, text, public.product_category, text, public.item_type, jsonb, bigint, bigint) to authenticated;

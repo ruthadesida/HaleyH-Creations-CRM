@@ -109,3 +109,18 @@ export function makeSku(prefix: string, parts: (string | null)[]): string {
   const bits = parts.filter(Boolean).map((p) => p!.toUpperCase().replace(/[^A-Z0-9]+/g, "").slice(0, 4));
   return [prefix || "SKU", ...bits].join("-").slice(0, 60);
 }
+
+/**
+ * One code per variant, never repeated: "Burgundy" and "Burgundy lace" both shorten to BURG, so the second
+ * becomes …-BURG-2. `taken` holds the codes the business already uses.
+ */
+export function uniqueSkus(prefix: string, variants: (string | null)[][], taken: Iterable<string> = []): string[] {
+  const used = new Set([...taken].map((t) => t.toLowerCase()));
+  return variants.map((parts) => {
+    const base = makeSku(prefix, parts);
+    let sku = base;
+    for (let n = 2; used.has(sku.toLowerCase()); n++) sku = `${base.slice(0, 55)}-${n}`;
+    used.add(sku.toLowerCase());
+    return sku;
+  });
+}

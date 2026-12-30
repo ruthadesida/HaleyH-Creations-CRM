@@ -25,7 +25,7 @@ A step-by-step guide for the owners. It covers staff, the catalogue, stock, open
 
 The cutover date is the day this app takes over stock from Zoho. From that day, stock changes are recorded here only. Zoho/WooCommerce must not deduct the same stock as well (there's no live sync yet).
 
-**Settings → Stock dates → Cutover date.** Opening stock is dated on this day.
+**Settings → Stock dates → Cutover date.** Opening stock is dated on this day. If you leave it empty, it becomes the day an owner approves the first stock list.
 
 ## 4. Count and import opening stock
 

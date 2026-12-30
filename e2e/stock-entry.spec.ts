@@ -130,6 +130,7 @@ test("staff count stock and add order photos; the owner approves; production see
     await pmPage.getByRole("button", { name: /send for approval/ }).click();
     await expect(pmPage.getByText(/Choose the unit for Pink lining/)).toBeVisible();
     await pmPage.getByLabel(/^Unit for Pink lining/).selectOption("roll");
+    await expect(pmPage.getByText(/price saved for one metre will be used for one roll/)).toBeVisible();
     await pmPage.getByRole("button", { name: /send for approval/ }).click();
     await expect(pmPage).toHaveURL(/\/stock\/opening\/[0-9a-f-]{36}/);
     await pmPage.goto(`/w/${business.slug}/stock?kind=raw_material`);
