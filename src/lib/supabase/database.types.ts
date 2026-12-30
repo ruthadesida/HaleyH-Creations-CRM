@@ -5699,19 +5699,6 @@ export type Database = {
         }
         Returns: string
       }
-      create_production_job: {
-        Args: {
-          p_bom_id: string
-          p_business_id: string
-          p_due_date: string
-          p_idempotency_key: string
-          p_maker_id: string
-          p_notes: string
-          p_qty: number
-          p_variant_id: string
-        }
-        Returns: string
-      }
       create_product: {
         Args: {
           p_business_id: string
@@ -5722,6 +5709,19 @@ export type Database = {
           p_name: string
           p_price_minor: number
           p_variants: Json
+        }
+        Returns: string
+      }
+      create_production_job: {
+        Args: {
+          p_bom_id: string
+          p_business_id: string
+          p_due_date: string
+          p_idempotency_key: string
+          p_maker_id: string
+          p_notes: string
+          p_qty: number
+          p_variant_id: string
         }
         Returns: string
       }

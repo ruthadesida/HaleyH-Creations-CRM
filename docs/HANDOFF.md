@@ -6,13 +6,13 @@ _Last updated: 2026-12-30 (material quantities visible; repair invoices; product
 
 ## 2026-12-30: material quantities, repair invoices, products (migration 0056)
 
-**Status: PR branch `fix/stock-quantities-repair-invoice`. Migration 0056 must be applied to live (owner's OK) before the merge.** The development Supabase project was paused on this date (free plan: two active projects), so 0056 was tested in CI only and still has to be pushed to dev when it is restored.
+**Status: live.** Migration 0056 was applied to live on 2026-12-30 at the owner's OK, then PR 24 was merged. The development Supabase project is paused (free plan: two active projects), so 0056 was tested in CI only: restore it, run `supabase link --project-ref ezuysbhroxcnacnqpazl`, then `supabase db push --remote`. The CLI is unlinked for now, so no command reaches live by accident.
 
 - **Why stock showed 0:** live had no cutover date, so counting was refused; about 80 materials were saved without a quantity, with the number typed into Specifications ("20 yards", "4 rolls"). Now the cutover date isn't needed to count (the first owner approval sets it to that day if none is set); units roll, pack and cone exist; **Stock → Enter quantities** (`/stock/opening/quick`, `record_stock_counts`) counts up to 100 materials at once, pre-filled from those notes (`src/lib/count-hint.ts`), and sends the list. An item nothing was ever recorded against takes the unit chosen there; its saved price and reorder level are kept as they are, for the new unit, and the page says so.
 - Stock and **Stock by location** show what is waiting for approval and list items at 0. The Stock page says what to do next (approve, send, enter quantities). Add material requires how many you have (0 allowed) and refuses the same name and colour twice.
 - **Repair invoice** at `/repairs/[id]/invoice`, sharing `src/components/invoice-sheet.tsx` with orders.
 - **Products:** two sizes or colours with the same four-letter short code failed the save and left an empty product each time (live has 7 empty "Nero Dress" copies). `create_product` saves all or nothing, codes are made unique, a repeated name is refused, and owners can archive and restore a product.
-- **Next steps:** owner OK for 0056 on live, then merge; production checks and sends the quantities, an owner approves; the owner archives the empty Nero Dress copies and one of the two Ari Cargo Sets. 35 planned jobs on live have no maker chosen. Opening stock never posts to the books: if the books already run, include it in their opening figures.
+- **Next steps:** production checks and sends the quantities, an owner approves; the owner archives the empty Nero Dress copies and one of the two Ari Cargo Sets. 35 planned jobs on live have no maker chosen. Opening stock never posts to the books: if the books already run, include it in their opening figures.
 
 ## 2026-12-14: invoice redesign; custom pieces are not stock
 
