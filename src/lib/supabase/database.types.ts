@@ -5712,6 +5712,19 @@ export type Database = {
         }
         Returns: string
       }
+      create_product: {
+        Args: {
+          p_business_id: string
+          p_category: Database["public"]["Enums"]["product_category"]
+          p_cost_minor: number
+          p_description: string
+          p_item_type: Database["public"]["Enums"]["item_type"]
+          p_name: string
+          p_price_minor: number
+          p_variants: Json
+        }
+        Returns: string
+      }
       create_repair: {
         Args: {
           p_business_id: string
@@ -5908,6 +5921,21 @@ export type Database = {
         Returns: {
           stock_item_id: string
           unit_cost: number
+        }[]
+      }
+      materials_to_count: {
+        Args: { p_business_id: string }
+        Returns: {
+          base_unit: string
+          can_change_unit: boolean
+          category: string
+          code: string
+          colour: string
+          has_price: boolean
+          id: string
+          kind: string
+          name: string
+          specs: string
         }[]
       }
       move_job_materials: {
@@ -6205,6 +6233,10 @@ export type Database = {
         }
         Returns: string
       }
+      record_stock_counts: {
+        Args: { p_business_id: string; p_lines: Json; p_location_id: string }
+        Returns: string
+      }
       record_supplier_bill: {
         Args: {
           p_amount: number
@@ -6416,6 +6448,7 @@ export type Database = {
           on_hand: number
           unit: string
           value: number
+          waiting: number
         }[]
       }
       report_supplier_balances: {

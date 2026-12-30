@@ -52,6 +52,17 @@ test("busy screens survive worst-case data", async ({ page }) => {
   await c.from("suppliers").insert({ business_id: business.id, name: "Balogun Market Fabrics, Textiles, Laces and Haberdashery Wholesale Enterprises Nigeria Limited" });
   await c.from("makers").insert({ business_id: business.id, name: "Babatunde Olufemi-Ajayi-Ogunbiyi (external, Ikorodu workshop)", trade: "tailor", is_external: true });
 
+  const { data: bigRepair, error: rError } = await c.rpc("create_repair", {
+    p_business_id: business.id, p_customer_id: longId, p_item: LONG_PRODUCT, p_problem: "Replace the zip, take in both side seams and re-stone the neckline.\n".repeat(8),
+    p_received_on: new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos" }).format(new Date()), p_promised_date: null as unknown as string,
+    p_charge_minor: 9_999_999_900, p_maker_id: null as unknown as string, p_notes: null as unknown as string,
+  });
+  if (rError || !bigRepair) throw new Error(`create_repair failed: ${rError?.message}`);
+  await c.from("stock_items").insert([
+    { business_id: business.id, kind: "raw_material", name: LONG_PRODUCT, category: "Fabric", colour: "Royal blue with gold metallic thread", specs: "20 yards", base_unit: "m", list_cost: 200000 },
+    { business_id: business.id, kind: "raw_material", name: "Zip", category: "Zips & fasteners", colour: "Red", specs: "6", base_unit: "m" },
+  ] as never);
+
   const w = `/w/${business.slug}`;
   const pages: [string, string][] = [
     ["today", w],
@@ -61,6 +72,9 @@ test("busy screens survive worst-case data", async ({ page }) => {
     ["order-big", `${w}/orders/${bigOrder}`],
     ["order-confirmed", `${w}/orders/${p3.order}`],
     ["invoice-big", `${w}/orders/${bigOrder}/invoice`],
+    ["repair-invoice", `${w}/repairs/${bigRepair}/invoice`],
+    ["quick-count", `${w}/stock/opening/quick`],
+    ["stock-raw", `${w}/stock?kind=raw_material`],
     ["payments", `${w}/payments`],
     ["stock", `${w}/stock`],
     ["products", `${w}/stock/products`],

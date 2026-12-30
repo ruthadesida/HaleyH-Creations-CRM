@@ -34,11 +34,10 @@ async function ItemDetail({ params }: PageProps<"/w/[slug]/stock/items/[id]">) {
     getLocations(business.id),
     canViewCosts(business.id, user.id, role),
     // Counted but not yet approved: on a stock list that an owner hasn't posted.
-    supabase.from("opening_batch_lines").select("quantity, unit, opening_batches!inner(status)")
+    supabase.from("opening_batch_lines").select("qty_base, opening_batches!inner(status)")
       .eq("stock_item_id", id).in("opening_batches.status", ["entering", "draft"]),
   ]);
-  const waitingQty = (waiting ?? []).filter((l) => l.unit === item.base_unit).reduce((s, l) => s + Number(l.quantity), 0);
-  const waitingOther = (waiting ?? []).some((l) => l.unit !== item.base_unit);
+  const waitingQty = (waiting ?? []).reduce((s, l) => s + Number(l.qty_base), 0);
   // "entering": the list hasn't been sent yet, so no owner can approve it.
   const notSent = (waiting ?? []).some((l) => l.opening_batches?.status === "entering");
   const value = showCosts
@@ -90,9 +89,9 @@ async function ItemDetail({ params }: PageProps<"/w/[slug]/stock/items/[id]">) {
                 {" "}at <Money minor={Math.round(Number(value[0].avg_cost))} currency={business.currency} /> per {item.base_unit} (moving average)
               </p>
             )}
-            {(waitingQty > 0 || waitingOther) && (
+            {waitingQty > 0 && (
               <p className="mt-3 text-sm">
-                {waitingQty > 0 ? <strong>{formatQty(waitingQty, item.base_unit)}</strong> : "Some"} counted and waiting on a stock list.{" "}
+                <strong>{formatQty(waitingQty, item.base_unit)}</strong> counted and waiting on a stock list.{" "}
                 {notSent
                   ? <>The list hasn&rsquo;t been sent yet: whoever counted it sends it, then an owner approves it.{" "}
                     <Link href={`${base}/opening/add`} className="font-medium text-gold-ink underline underline-offset-4">Your list</Link></>

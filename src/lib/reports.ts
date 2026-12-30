@@ -106,10 +106,11 @@ export const REPORTS: Report[] = [
   },
   {
     key: "stock-by-location", title: "Stock by location", group: "Stock", audience: "stock", range: false, fn: "report_stock_by_location",
-    definition: "Physical stock on hand from the ledger, by item and location (including stock held by external makers and in Quarantine). Value at moving average, for people allowed to see costs. The front office sees finished goods only.",
+    definition: "Every item, with physical stock on hand from the ledger by location (including stock held by external makers and in Quarantine). Waiting for approval is counted on a stock list but not stock until an owner approves the list. Value at moving average, for people allowed to see costs. The front office sees finished goods only.",
     columns: [
       { key: "kind", label: "Kind", type: "label" }, { key: "code", label: "Code", type: "text" }, { key: "item", label: "Item", type: "text" },
       { key: "location", label: "Location", type: "text" }, { key: "on_hand", label: "On hand", type: "qty" },
+      { key: "waiting", label: "Waiting for approval", type: "qty" },
       { key: "unit", label: "Unit", type: "text" }, { key: "value", label: "Value", type: "money" },
     ],
   },

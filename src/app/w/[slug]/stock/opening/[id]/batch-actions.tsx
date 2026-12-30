@@ -67,7 +67,7 @@ export function BatchActions({ slug, id, status, isOwner, isAuthor = false, canD
         {isOwner ? (
           <>
             <Button size="lg" disabled={pending} onClick={() => run(() => postOpening(slug, id, postKey),
-              "Approve and post this opening stock? It will count as stock on hand from the cutover date.")}>
+              "Approve and post this opening stock? It will count as stock on hand from the cutover date, or from today if no cutover date is set in Settings.")}>
               {pending ? "Posting…" : "Approve and post"}
             </Button>
             {!isAuthor && (

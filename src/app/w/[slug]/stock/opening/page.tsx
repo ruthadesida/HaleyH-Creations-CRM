@@ -60,6 +60,7 @@ async function Actions({ params }: { params: Promise<{ slug: string }> }) {
   return (
     <div className="flex flex-wrap gap-2">
       {can.production(role) && <ButtonLink href={`/w/${slug}/stock/opening/new`} variant="secondary"><FileUp aria-hidden /> Import a file</ButtonLink>}
+      {can.production(role) && <ButtonLink href={`/w/${slug}/stock/opening/quick`} variant="secondary"><ListPlus aria-hidden /> Enter quantities</ButtonLink>}
       <ButtonLink href={`/w/${slug}/stock/opening/add`} variant="gold"><ListPlus aria-hidden /> Add items</ButtonLink>
     </div>
   );
@@ -68,7 +69,7 @@ async function Actions({ params }: { params: Promise<{ slug: string }> }) {
 export default function Page(props: PageProps<"/w/[slug]/stock/opening">) {
   return (
     <>
-      <PageHeader title="Opening stock" description="What you had on the cutover date. Counted once, approved by an owner, reversible."
+      <PageHeader title="Opening stock" description="What you had when you started using the app. Counted once, approved by an owner, reversible."
         actions={<Suspense><Actions params={props.params} /></Suspense>} />
       <Suspense fallback={<div className="h-72 animate-pulse rounded-[var(--radius-card)] bg-ink/5" />}>
         <Batches {...props} />

@@ -184,7 +184,7 @@ const NEW_ACTIONS = (slug: string) =>
     FEATURES.payments && { href: `/w/${slug}/orders?pay=1`, label: "Record a payment", hint: "Find the order, then record it", icon: Wallet },
   ].filter(Boolean) as { href: string; label: string; hint: string; icon: LucideIcon }[];
 
-const FORM_SEGMENTS = new Set(["new", "edit", "transfer", "counts", "settings", "receive", "qc"]);
+const FORM_SEGMENTS = new Set(["new", "add", "quick", "edit", "transfer", "counts", "settings", "receive", "qc"]);
 
 /** One-thumb "New" button on phones; a full-width button in the sidebar on laptops. */
 export function NewButton({ slug, variant }: { slug: string; variant: "fab" | "sidebar" }) {

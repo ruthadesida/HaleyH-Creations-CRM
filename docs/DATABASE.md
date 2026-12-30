@@ -295,3 +295,7 @@ The enum values `manager` and `production` were renamed to `front_office` and `p
 ### 0055 custom pieces are not stock (2026-12-14)
 
 `add_opening_entry` and `validate_opening_lines` refuse a stock item with `order_item_id` (a one-off piece made for an order): it comes only from production for that order.
+
+### 0056 quantities visible (2026-12-30)
+
+`materials_to_count(business)` (production: materials with nothing recorded; says whether a price exists, never the price), `record_stock_counts(business, location, lines)` (production: up to 100 counts onto the caller's list, then sent), `create_product(...)` (SECURITY INVOKER: product, variants and first prices in one transaction). `report_stock_by_location` gained `waiting` and lists items at 0. Units roll, pack, cone. `post_opening_batch` sets `businesses.cutover_date` to the approval day when it is empty.

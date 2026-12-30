@@ -2,7 +2,7 @@
 
 What works, what's a placeholder, and what still needs configuration. Update this whenever a feature changes state. Phases refer to Spec 2 (`docs/GAP-ANALYSIS.md`).
 
-_Last updated: 2026-11-04 (Phase 4 built)_
+_Last updated: 2026-12-30 (migrations 0048–0056)_
 
 Legend: ✅ works and tested · 🧪 built, verification pending · 🚧 in progress · ⬜ not started · ⚙️ needs configuration · 🔌 external integration (not connected) · 🙈 hidden in the UI until built
 
@@ -47,6 +47,10 @@ Legend: ✅ works and tested · 🧪 built, verification pending · 🚧 in prog
 | Opening stock import (template, mapping, preview, approval, reversal) | ✅ | Database-tested; UI built |
 | Moving average valuation | ✅ | `docs/COSTING.md` |
 
+### Material quantities (2026-12-30, migration 0056)
+- **Works (CI-tested):** Enter quantities for many materials on one page; roll, pack and cone units; waiting-for-approval figures on Stock and in Stock by location; counting without a cutover date; material codes and required prices (0052); ready-to-wear and custom pieces kept apart (0055); products saved whole, archived and restored by owners.
+- **Not verified:** on a real phone by a person.
+
 ### Stock counting on the phone (2026-12-10)
 - **Works:** Opening stock → Add items: any staff member counts items one by one (search or new material, unit conversion, optional cost), the list saves as they go, Send for approval, owner approves or sends it back to fix (problem lines are marked). The same item can't be counted on two open lists. Products can be added without a selling price by any staff member (owners price them).
 - **Not built:** editing a line (remove it and add it again); counting by barcode.
@@ -88,6 +92,8 @@ Legend: ✅ works and tested · 🧪 built, verification pending · 🚧 in prog
 | Delivery confirmation | ✅ | |
 | Cancellation releases reservations; unstarted jobs cancelled, started jobs finish for stock | ✅ | Spec 2 test J |
 | Customer returns and exchanges → Quarantine → inspection (restock or scrap) | ✅ | Spec 2 test K (refunds never restock) |
+| Edit a confirmed order until dispatch; cancel (0048) | ✅ | Reservations and jobs follow the change |
+| Repair invoice (print or save as PDF) | 🧪 | Same layout and settings as the order invoice |
 | Invoice / quotation (print or save as PDF) | ✅ | Logo, TIN and "How to pay" from Settings → Invoices (owner-entered; hidden when blank). "Includes VAT at X%" when the books charge VAT on the invoice date |
 | Estimated gross profit per order (owners) | ✅ | Labelled estimated; flagged when costs are missing |
 | Order edits after confirmation | ⬜ | Cancel and re-create for now |

@@ -17,14 +17,16 @@ async function Products({ params, searchParams }: PageProps<"/w/[slug]/stock/pro
   const sp = await searchParams;
   const { business, role } = await pageWorkspace(slug, (r) => can.office(r) || can.production(r));
   const q = cleanSearch(sp.q);
+  const archived = sp.archived === "1";
   const supabase = await createClient();
   let query = supabase.from("products")
     .select("id, name, category, base_price_minor, product_variants(id, price_minor, archived_at)")
-    .eq("business_id", business.id).is("archived_at", null).order("name").limit(300);
+    .eq("business_id", business.id).order("name").limit(300);
+  query = archived ? query.not("archived_at", "is", null) : query.is("archived_at", null);
   if (q) query = query.ilike("name", `*${q}*`);
   const { data: products } = await query;
 
-  if ((products ?? []).length === 0 && !q) {
+  if ((products ?? []).length === 0 && !q && !archived) {
     return (
       <EmptyState title="No products yet"
         action={can.countStock(role) && <ButtonLink href={`/w/${slug}/stock/products/new`} variant="gold"><Plus aria-hidden /> Add the first product</ButtonLink>}>
@@ -35,10 +37,11 @@ async function Products({ params, searchParams }: PageProps<"/w/[slug]/stock/pro
   return (
     <>
       <SearchBar placeholder="Search products" className="mb-5" />
+      {archived && <p className="mb-3 text-muted">{(products ?? []).length ? "Archived products. Open one to restore it." : "No archived products."}</p>}
       <Card>
         <ul>
           {(products ?? []).map((p) => {
-            const live = p.product_variants.filter((v) => !v.archived_at);
+            const live = p.product_variants.filter((v) => archived || !v.archived_at);
             const prices = live.map((v) => v.price_minor ?? p.base_price_minor);
             const priced = [...prices, p.base_price_minor].filter((x) => x > 0);
             const min = priced.length ? Math.min(...priced) : 0, max = priced.length ? Math.max(...priced) : 0;
@@ -63,6 +66,9 @@ async function Products({ params, searchParams }: PageProps<"/w/[slug]/stock/pro
           })}
         </ul>
       </Card>
+      <Link href={`/w/${slug}/stock/products${archived ? "" : "?archived=1"}`} className="mt-4 inline-flex min-h-11 items-center text-sm text-gold-ink underline underline-offset-4">
+        {archived ? "Back to current products" : "Archived products"}
+      </Link>
     </>
   );
 }
