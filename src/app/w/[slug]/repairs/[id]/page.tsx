@@ -1,3 +1,4 @@
+import { FileText } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -9,6 +10,7 @@ import { MoreActions } from "@/components/more-actions";
 import { ReasonButton } from "@/components/reason-button";
 import { ToastOnParam } from "@/components/toast-on-param";
 import { Card, Chip, Detail, Money, SectionTitle } from "@/components/ui/bits";
+import { ButtonLink } from "@/components/ui/button";
 import { can, pageWorkspace } from "@/lib/dal";
 import { formatDate, todayIn } from "@/lib/dates";
 import { PAYMENT_METHOD_LABEL, REPAIR_STATUS, type RepairStatus } from "@/lib/labels";
@@ -106,6 +108,9 @@ async function Repair({ params }: PageProps<"/w/[slug]/repairs/[id]">) {
           {c && <Link href={`${base}/customers/${c.id}`} className="text-ink underline underline-offset-4">{c.full_name}</Link>}
           {` · ${r.item} · received ${formatDate(r.received_on!)}`}{r.promised_date && ` · promised ${formatDate(r.promised_date)}`}
         </p>
+        {(r.charge_minor ?? 0) > 0 && (
+          <div><ButtonLink href={`${base}/repairs/${id}/invoice`} variant="secondary"><FileText aria-hidden /> Invoice</ButtonLink></div>
+        )}
         {r.cancel_reason && <p className="rounded-lg bg-ink/5 px-3 py-2">Cancelled: {r.cancel_reason}</p>}
         {!open && (balance > 0 || (can.own(role) && (r.net_paid_minor ?? 0) > 0)) && (
           // Money can still be settled after the repair is closed: the rest of a payment, or a refund.

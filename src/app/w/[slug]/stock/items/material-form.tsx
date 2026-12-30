@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, FormError, Input, Select, Textarea } from "@/components/ui/field";
 import type { ActionState } from "@/lib/action-state";
+import { usualUnit } from "@/lib/count-hint";
 import { categoriesFor, categoryPrefix, MATERIAL_CATEGORY_NAMES } from "@/lib/material-categories";
 
 type Option = { id: string; name: string };
@@ -24,7 +25,9 @@ export function MaterialForm({ action, defaults = {}, units, suppliers, location
   const inv = (k: string) => (err(k) ? { "aria-invalid": true as const } : {});
   const [kind, setKind] = useState(v("kind") || "raw_material");
   const [category, setCategory] = useState(v("category"));
-  const [baseUnit, setBaseUnit] = useState(v("base_unit") || "m");
+  // Until someone picks a unit, it follows the category: cloth by the yard, zips and threads by the piece.
+  const [chosenUnit, setBaseUnit] = useState(v("base_unit"));
+  const baseUnit = chosenUnit || usualUnit(category);
   const choices = categoriesFor(kind);
   // An older item may have a category from before the list: keep showing it until it is changed.
   const legacy = category && !MATERIAL_CATEGORY_NAMES.includes(category) ? category : null;
@@ -68,18 +71,10 @@ export function MaterialForm({ action, defaults = {}, units, suppliers, location
           </div>
         )}
       </div>
-      <Field label={`Price per ${baseUnit} (₦)`} htmlFor="price" error={err("price")}
-        hint={editing ? "What you pay for one unit. Leave blank to keep the current price." : "What you pay for one unit. Used to cost production until stock is received at a real cost."}>
-        <Input id="price" name="price" inputMode="decimal" defaultValue={v("price")} placeholder="e.g. 1500" {...inv("price")} />
-      </Field>
-      <Field label="Specifications" htmlFor="specs" optional>
-        <Textarea id="specs" name="specs" rows={2} defaultValue={v("specs")} placeholder="Width, weight, finish, size…" />
-      </Field>
-
       <fieldset className="flex flex-col gap-5 rounded-[var(--radius-card)] border border-line bg-surface p-4">
         <legend className="px-1 font-medium">Units</legend>
         <Field label="Counted in (base unit)" htmlFor="base_unit" error={err("base_unit")}
-          hint={editing ? "The base unit can't change once an item exists, so quantities stay consistent." : "All stock of this item is stored in this unit. Yards convert to metres automatically; pieces never mix with metres."}>
+          hint={editing ? "The base unit can't change once an item exists, so quantities stay consistent." : "How you count it: yards, pieces, rolls, packs… Every quantity and the price use this unit."}>
           <Select id="base_unit" name="base_unit" value={baseUnit} onChange={(e) => setBaseUnit(e.target.value)} disabled={editing}>
             {units.map((u) => <option key={u.code} value={u.code}>{u.name} ({u.code})</option>)}
           </Select>
@@ -97,13 +92,13 @@ export function MaterialForm({ action, defaults = {}, units, suppliers, location
 
       {!editing && (
         <fieldset className="flex flex-col gap-5 rounded-[var(--radius-card)] border border-line bg-surface p-4">
-          <legend className="px-1 font-medium">Stock you have now</legend>
+          <legend className="px-1 font-medium">How many you have now</legend>
           <div className="grid gap-5 sm:grid-cols-2">
-            <Field label={`How many ${baseUnit} do you have?`} htmlFor="opening_qty" error={err("opening_qty")} optional
-              hint="Leave empty if you have none yet. It goes on your stock list and counts once an owner approves the list.">
+            <Field label={`How many ${baseUnit} do you have?`} htmlFor="opening_qty" error={err("opening_qty")}
+              hint="Type 0 if you have none yet. It shows as stock once an owner approves your list.">
               <Input id="opening_qty" name="opening_qty" inputMode="decimal" defaultValue={v("opening_qty")} placeholder="e.g. 25" {...inv("opening_qty")} />
             </Field>
-            <Field label="Where is it kept?" htmlFor="opening_location" error={err("opening_location")} optional hint="Needed if you enter how many.">
+            <Field label="Where is it kept?" htmlFor="opening_location" error={err("opening_location")}>
               <Select id="opening_location" name="opening_location" defaultValue={v("opening_location") || locations[0]?.id} {...inv("opening_location")}>
                 {locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
               </Select>
@@ -111,6 +106,14 @@ export function MaterialForm({ action, defaults = {}, units, suppliers, location
           </div>
         </fieldset>
       )}
+
+      <Field label={`Price per ${baseUnit} (₦)`} htmlFor="price" error={err("price")}
+        hint={editing ? "What you pay for one unit. Leave blank to keep the current price." : "What you pay for one unit. Used to cost production until stock is received at a real cost."}>
+        <Input id="price" name="price" inputMode="decimal" defaultValue={v("price")} placeholder="e.g. 1500" {...inv("price")} />
+      </Field>
+      <Field label="Specifications" htmlFor="specs" optional>
+        <Textarea id="specs" name="specs" rows={2} defaultValue={v("specs")} placeholder="Width, weight, finish, size… (not how many you have)" />
+      </Field>
 
       <div className="grid gap-5 sm:grid-cols-3">
         <Field label="Usual supplier" htmlFor="default_supplier_id" optional>

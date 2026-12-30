@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 import { BackLink } from "@/components/back-link";
 import { ToastOnParam } from "@/components/toast-on-param";
-import { Card, PageHeader } from "@/components/ui/bits";
+import { PageHeader } from "@/components/ui/bits";
 import { can, pageWorkspace } from "@/lib/dal";
 import { formatDate } from "@/lib/dates";
 import { getLocations } from "@/lib/stock";
@@ -32,17 +31,6 @@ async function Entry({ params, searchParams }: PageProps<"/w/[slug]/stock/openin
   ]);
   const noPrice = new Set((unpriced ?? []) as string[]);
 
-  if (!b?.cutover_date) {
-    return (
-      <Card className="p-5">
-        <p className="font-medium">Set the cutover date first</p>
-        <p className="mt-1 text-muted">Opening stock is dated on the day this app takes over.</p>
-        {can.own(role)
-          ? <Link href={`/w/${slug}/settings`} className="mt-3 inline-block font-medium text-gold-ink underline underline-offset-4">Go to Settings</Link>
-          : <p className="mt-3 text-sm">Ask an owner to set it in Settings.</p>}
-      </Card>
-    );
-  }
 
   const { data: lines } = batch
     ? await supabase.from("opening_batch_lines")
@@ -68,7 +56,8 @@ async function Entry({ params, searchParams }: PageProps<"/w/[slug]/stock/openin
     <>
       <ToastOnParam messages={{ listed: "Item saved and added to your list below. Send the list when you've finished counting." }} />
       <p className="mb-5 text-muted">
-        Count what you have now. It will be dated <strong className="text-ink">{formatDate(b.cutover_date)}</strong> (the cutover date) and
+        Count what you have now. It will be dated{" "}
+        {b?.cutover_date ? <><strong className="text-ink">{formatDate(b.cutover_date)}</strong> (the cutover date)</> : "the day an owner approves it"} and
         counts as stock only after an owner approves your list. Enter what each unit cost the business, and for a product with no selling price yet, what it sells for.
       </p>
       <EntryForm

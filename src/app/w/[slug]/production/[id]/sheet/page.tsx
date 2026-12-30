@@ -7,7 +7,7 @@ import { can, pageWorkspace } from "@/lib/dal";
 import { formatDate } from "@/lib/dates";
 import { formatQty } from "@/lib/stock";
 import { createClient } from "@/lib/supabase/server";
-import { PrintButton } from "../../../orders/[id]/invoice/print-button";
+import { PrintButton } from "@/components/print-button";
 
 export const metadata: Metadata = { title: "Job sheet" };
 

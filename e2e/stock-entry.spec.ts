@@ -115,6 +115,40 @@ test("staff count stock and add order photos; the owner approves; production see
     await ownerPage.context().close();
   });
 
+  await test.step("quantities typed as a note are counted in bulk, wait visibly, and become stock (owner report 2026-12-30)", async () => {
+    const pmPage = await newUserPage(browser);
+    const { error } = await pm.client.from("stock_items").insert([
+      { business_id: business.id, kind: "raw_material", name: "Green fabric", category: "Fabric", colour: "Green", specs: "20 yards", base_unit: "m", list_cost: 200000 },
+      { business_id: business.id, kind: "raw_material", name: "Pink lining", category: "Linings & interfacing", colour: "Pink", specs: "4", base_unit: "m", list_cost: 70000 },
+    ] as never);
+    if (error) throw new Error(error.message);
+    await signIn(pmPage, pm, `/w/${business.slug}/stock?kind=raw_material`);
+    await pmPage.getByRole("link", { name: "Enter quantities" }).click();
+    await expect(pmPage.getByLabel(/^How many Green fabric/)).toHaveValue("20");
+    await expect(pmPage.getByLabel(/^Unit for Green fabric/)).toHaveValue("yd");
+    // Rolls or yards? A bare number asks.
+    await pmPage.getByRole("button", { name: /send for approval/ }).click();
+    await expect(pmPage.getByText(/Choose the unit for Pink lining/)).toBeVisible();
+    await pmPage.getByLabel(/^Unit for Pink lining/).selectOption("roll");
+    await pmPage.getByRole("button", { name: /send for approval/ }).click();
+    await expect(pmPage).toHaveURL(/\/stock\/opening\/[0-9a-f-]{36}/);
+    await pmPage.goto(`/w/${business.slug}/stock?kind=raw_material`);
+    await expect(pmPage.getByText("+20 yd waiting for approval")).toBeVisible();
+    await pmPage.context().close();
+
+    const ownerPage = await newUserPage(browser);
+    await signIn(ownerPage, owner, `/w/${business.slug}/stock?kind=raw_material`);
+    await ownerPage.getByRole("link", { name: "Check and approve" }).click();
+    await ownerPage.getByRole("button", { name: "Approve and post" }).click();
+    await yes(ownerPage);
+    await expect(ownerPage.getByText("Approved and posted.", { exact: false })).toBeVisible();
+    await ownerPage.goto(`/w/${business.slug}/reports/stock-by-location`);
+    await expect(ownerPage.getByRole("row", { name: /Pink lining/ })).toContainText("roll");
+    await ownerPage.goto(`/w/${business.slug}/stock?kind=raw_material`);
+    await expect(ownerPage.getByRole("link", { name: /Green fabric/ })).toContainText("20 yd");
+    await ownerPage.context().close();
+  });
+
   await test.step("adding a material with how many you have puts it on the stock list (owner report 2026-12-13)", async () => {
     const pmPage = await newUserPage(browser);
     await signIn(pmPage, pm, `/w/${business.slug}/stock/items/new`);

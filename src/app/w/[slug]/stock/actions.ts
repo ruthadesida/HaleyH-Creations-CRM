@@ -31,16 +31,17 @@ export async function saveMaterial(slug: string, id: string | null, _prev: Actio
   const openingText = String(formData.get("opening_qty") ?? "").trim().replace(/,/g, "");
   const openingQty = openingText ? Number(openingText) : null;
   const openingLocation = String(formData.get("opening_location") ?? "");
-  if (!id && openingText && (!Number.isFinite(openingQty) || openingQty! <= 0 || openingQty! > 1e9)) {
-    return { fieldErrors: { opening_qty: "Enter how many, like 25." }, values };
+  // Required, so an item is never saved looking counted when it isn't (0 = none yet).
+  if (!id && (openingQty === null || !Number.isFinite(openingQty) || openingQty < 0 || openingQty > 1e9)) {
+    return { fieldErrors: { opening_qty: "Enter how many you have, like 25. Type 0 if you have none yet." }, values };
   }
   if (!id && openingQty && !openingLocation) return { fieldErrors: { opening_location: "Choose where it is kept." }, values };
-  if (!id && openingQty) {
-    // Opening stock is dated on the cutover date: without it the quantity can't be recorded, so say so before saving.
-    const { data: b } = await supabase.from("businesses").select("cutover_date").eq("id", business.id).single();
-    if (!b?.cutover_date) {
-      return { fieldErrors: { opening_qty: "Stock can't be recorded until an owner sets the cutover date in Settings. Leave this empty to save the item now." }, values };
-    }
+  if (!id) {
+    const { data: twins } = await supabase.from("stock_items").select("code, name, colour")
+      .eq("business_id", business.id).eq("kind", kind).is("archived_at", null).limit(5000);
+    const same = (a: string | null, b: string | null) => (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
+    const twin = twins?.find((t) => same(t.name, rest.name) && same(t.colour, rest.colour));
+    if (twin) return { fieldErrors: { name: `You already have ${twin.name} in ${twin.colour} (${twin.code}). If this one is different, say how in the name, like its size.` }, values };
   }
   const editable = { ...rest, code: rest.code ?? "", ...(price !== null ? { list_cost: price } : {}) };
   if (id) {

@@ -18,6 +18,26 @@ const KINDS = { finished_good: "Ready-to-wear", custom: "Custom orders", raw_mat
 const JOB_STATE: Record<string, string> = { planned: "Being made · planned", allocated: "Being made · materials reserved", in_progress: "Being made", in_qc: "Being made · in QC" };
 type Kind = keyof typeof KINDS;
 
+/** What stands between a count and the stock list, with the button that settles it. */
+function StockTodo({ base, toApprove, mine, uncounted }: { base: string; toApprove: [string, string][]; mine: number; uncounted: number }) {
+  const rows = [
+    ...toApprove.map(([id, reference]) => ({ key: id, text: `Stock list ${reference} is waiting for your approval. Its quantities count once you approve it.`, href: `${base}/opening/${id}`, label: "Check and approve" })),
+    ...(mine ? [{ key: "mine", text: `You have ${mine} counted ${mine === 1 ? "item" : "items"} on a list you haven't sent. An owner can't approve it until you do.`, href: `${base}/opening/add`, label: "Finish and send" }] : []),
+    ...(uncounted ? [{ key: "uncounted", text: `${uncounted} ${uncounted === 1 ? "material has" : "materials have"} no quantity recorded yet, so ${uncounted === 1 ? "it shows" : "they show"} as 0.`, href: `${base}/opening/quick`, label: "Enter quantities" }] : []),
+  ];
+  if (!rows.length) return null;
+  return (
+    <ul className="mb-5 flex flex-col gap-3">
+      {rows.map((r) => (
+        <li key={r.key} className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-gold/40 bg-gold/10 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <p>{r.text}</p>
+          <ButtonLink href={r.href} variant="primary" className="shrink-0">{r.label}</ButtonLink>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 async function StockLevels({ params, searchParams }: PageProps<"/w/[slug]/stock">) {
   const { slug } = await params;
   const sp = await searchParams;
@@ -35,12 +55,23 @@ async function StockLevels({ params, searchParams }: PageProps<"/w/[slug]/stock"
   if (kind === "custom") itemsQuery = itemsQuery.not("order_item_id", "is", null);
   else if (kind === "finished_good") itemsQuery = itemsQuery.is("order_item_id", null);
   if (q) itemsQuery = itemsQuery.or(`name.ilike.*${q}*,code.ilike.*${q}*`);
-  const [{ data: items }, { data: balances }, locations, showCosts] = await Promise.all([
+  const [{ data: items }, { data: balances }, locations, showCosts, { data: waiting }, { data: uncounted }] = await Promise.all([
     itemsQuery,
     supabase.from("stock_balances").select("stock_item_id, location_id, on_hand").eq("business_id", business.id),
     getLocations(business.id),
     canViewCosts(business.id, user.id, role),
+    // Counted, but not stock until an owner approves the list.
+    supabase.from("opening_batch_lines").select("stock_item_id, qty_base, batch_id, opening_batches!inner(status, reference, created_by)")
+      .eq("business_id", business.id).in("opening_batches.status", ["entering", "draft"]).limit(5000),
+    production ? supabase.rpc("materials_to_count", { p_business_id: business.id }) : { data: null },
   ]);
+  const waitingByItem = new Map<string, number>();
+  for (const l of waiting ?? []) if (l.stock_item_id) waitingByItem.set(l.stock_item_id, (waitingByItem.get(l.stock_item_id) ?? 0) + Number(l.qty_base));
+  // Lists to act on: an owner approves what was sent; whoever is still counting sends their own.
+  const toApprove = can.own(role)
+    ? [...new Map((waiting ?? []).filter((l) => l.opening_batches.status === "draft").map((l) => [l.batch_id, l.opening_batches.reference]))]
+    : [];
+  const mine = (waiting ?? []).filter((l) => l.opening_batches.status === "entering" && l.opening_batches.created_by === user.id).length;
   const values = showCosts
     ? (await supabase.rpc("stock_valuation", { p_business_id: business.id })).data ?? []
     : [];
@@ -98,6 +129,7 @@ async function StockLevels({ params, searchParams }: PageProps<"/w/[slug]/stock"
 
   return (
     <>
+      <StockTodo base={base} toApprove={toApprove} mine={mine} uncounted={kind === "raw_material" || kind === "packaging" ? (uncounted ?? []).length : 0} />
       <div className="mb-5 flex flex-col gap-3">
         <FilterPills name="kind" base={base} current={kind} options={(Object.keys(KINDS) as Kind[]).map((k) => ({ value: k, label: KINDS[k] }))} />
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -157,6 +189,9 @@ async function StockLevels({ params, searchParams }: PageProps<"/w/[slug]/stock"
                   <span className="flex items-center gap-3 text-right">
                     <span>
                       <span className="tabular block font-medium">{formatQty(r.total, r.base_unit)}</span>
+                      {waitingByItem.has(r.id) && (
+                        <span className="tabular block text-sm text-gold-ink">+{formatQty(waitingByItem.get(r.id)!, r.base_unit)} waiting for approval</span>
+                      )}
                       {r.hold && r.hold.available !== r.total && (
                         <span className="tabular block text-sm text-muted">{formatQty(r.hold.available, r.base_unit)} available</span>
                       )}

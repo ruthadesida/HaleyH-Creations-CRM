@@ -9,6 +9,7 @@ import { authorize, can } from "@/lib/dal";
 import { parseMoneyInput } from "@/lib/money";
 import type { OpeningRow } from "@/lib/opening";
 import { createClient } from "@/lib/supabase/server";
+import { UNIT_CODES } from "@/lib/validation/stock";
 
 const rowSchema = z.object({
   line: z.number().int().positive(),
@@ -231,4 +232,34 @@ export async function returnList(slug: string, id: string): Promise<{ ok: boolea
   if (error) return { ok: false, message: friendlyDbError(error) };
   refresh();
   return { ok: true, message: "Sent back. They can fix it and send it again." };
+}
+
+/* ------------------- Many material quantities at once ------------------- */
+
+const countsSchema = z.object({
+  location_id: z.string().uuid("Choose where they are kept."),
+  lines: z.array(z.object({
+    item_id: z.string().uuid(),
+    quantity: z.string().trim().transform((v) => v.replace(/,/g, "")).pipe(z.string().regex(/^\d{1,9}(\.\d{1,4})?$/, "Enter each quantity as a number, like 12 or 2.5.")),
+    unit: z.enum(UNIT_CODES, { message: "Choose the unit for every item." }),
+    price: z.string().trim().max(30),
+  })).min(1, "Enter at least one quantity.").max(100, "Save up to 100 items at a time."),
+});
+
+/** Puts the counts on the caller's list and sends it: an owner approves it before it becomes stock. */
+export async function saveCounts(slug: string, input: { location_id: string; lines: { item_id: string; quantity: string; unit: string; price: string }[] }):
+  Promise<{ ok: true; message: string; batchId: string } | { ok: false; message: string }> {
+  const { business, role } = await authorize(slug, can.production);
+  const parsed = countsSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Check the quantities." };
+  const lines: { item_id: string; quantity: string; unit: string; price: string }[] = [];
+  for (const l of parsed.data.lines) {
+    const price = l.price ? parseMoneyInput(l.price) : null;
+    if (l.price && price === null) return { ok: false, message: "Enter prices in naira, like 1500." };
+    lines.push({ ...l, price: price === null ? "" : String(price) });
+  }
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("record_stock_counts", { p_business_id: business.id, p_location_id: parsed.data.location_id, p_lines: lines });
+  if (error || !data) return { ok: false, message: error ? friendlyDbError(error) : "Something went wrong. Please try again." };
+  return { ok: true, batchId: data, message: can.own(role) ? "Saved. Check the list and approve it." : "Sent. It becomes stock once an owner approves it." };
 }

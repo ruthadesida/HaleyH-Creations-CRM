@@ -2,7 +2,7 @@ import { MATERIAL_CATEGORY_NAMES } from "@/lib/material-categories";
 import { z } from "zod";
 import { optionalText, optionalUuid, requiredText } from "./common";
 
-export const UNIT_CODES = ["m", "cm", "mm", "yd", "in", "m2", "ft2", "kg", "g", "l", "ml", "pc", "dozen", "pair"] as const;
+export const UNIT_CODES = ["m", "cm", "mm", "yd", "in", "m2", "ft2", "kg", "g", "l", "ml", "pc", "dozen", "pair", "roll", "pack", "cone"] as const;
 
 const decimal = (message: string) =>
   z
@@ -41,6 +41,9 @@ export const materialSchema = z
   .superRefine((m, ctx) => {
     if ((m.purchase_unit === null) !== (m.purchase_factor === null)) {
       ctx.addIssue({ code: "custom", path: ["purchase_factor"], message: "Give both the purchase unit and how many base units it contains, or neither." });
+    }
+    if (m.purchase_unit && m.purchase_unit.trim().toLowerCase() === m.base_unit) {
+      ctx.addIssue({ code: "custom", path: ["purchase_unit"], message: "This is already the unit you count in. Leave the pack empty." });
     }
     if (m.purchase_factor !== null && m.purchase_factor <= 0) {
       ctx.addIssue({ code: "custom", path: ["purchase_factor"], message: "Must be greater than zero." });
